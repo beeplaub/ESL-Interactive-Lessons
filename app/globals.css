@@ -615,18 +615,17 @@ select {
     );
     filter: blur(9px);
   }
-  .br-learner-page-hero__eyebrow {
+  .br-learner-header-eyebrow {
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
-    border: 1px solid rgba(255, 255, 255, 0.18);
     border-radius: 9999px;
-    background: rgba(255, 255, 255, 0.1);
-    padding: 0.32rem 0.65rem;
-    font-size: 0.68rem;
+    background: var(--br-action);
+    padding: 0.125rem 0.625rem;
+    font-size: 0.625rem;
     font-weight: 700;
-    letter-spacing: 0.02em;
-    color: rgba(255, 255, 255, 0.86);
+    letter-spacing: 0.1em;
+    color: var(--br-text-on-dark);
   }
   .br-learner-page-hero__title {
     margin-top: 0.65rem;

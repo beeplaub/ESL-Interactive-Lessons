@@ -183,9 +183,9 @@ export default async function AccountPage() {
 
           <ResumeLearningCard item={learningItems[0]} currentLevel={currentLevel} reviewHref={reviewHref} />
 
-          <DashboardCard className="overflow-hidden">
+          <div className="overflow-hidden rounded-[22px] border border-[var(--br-surface-strong)] bg-surface shadow-[0_8px_24px_rgba(35,31,68,0.08),0_1px_3px_rgba(35,31,68,0.06)]">
             <LearnerScheduleCalendar events={scheduleEvents} todayKey={todayKey} monthKey={monthKey} mode="home" />
-          </DashboardCard>
+          </div>
 
           <section>
             <SectionHeader title="My Courses" href="/courses" />
@@ -255,9 +255,10 @@ function ResumeLearningCard({ item, currentLevel, reviewHref }: { item?: { href:
     <LearnerResumeHero
       eyebrow="RESUME LEARNING"
       title={item?.title || "Choose your next learning path"}
-      description={<><Play className="size-4 text-[var(--br-action-strong)]" /> {item?.meta || `Start a ${currentLevel} course or quiz when you are ready.`}</>}
+      description={<><Play className="size-4 text-[var(--br-action)]" /> {item?.meta || `Start a ${currentLevel} course or quiz when you are ready.`}</>}
       descriptionClassName="mt-2 flex items-center gap-2 text-sm text-[var(--br-text-muted)]"
       progress={item?.progress ?? 0}
+      compactOnMobile
     >
       <Link href={href} className="inline-flex items-center gap-2 rounded-xl bg-[var(--br-action)] px-5 py-3 text-sm font-bold text-on-dark transition hover:bg-[var(--br-action-strong)]">
         {item ? "Resume" : "Browse courses"}<ChevronRight className="size-4" />

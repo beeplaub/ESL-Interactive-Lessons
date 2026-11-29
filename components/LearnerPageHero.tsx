@@ -26,8 +26,8 @@ export function LearnerPageHero({
       <div className="br-learner-page-hero__glow" aria-hidden />
       <div className="relative z-10 min-w-0 flex-1">
         {eyebrow ? (
-          <span className="br-learner-page-hero__eyebrow">
-            {EyebrowIcon ? <EyebrowIcon className="size-3.5" /> : null}
+          <span className="br-learner-header-eyebrow">
+            {EyebrowIcon ? <EyebrowIcon className="size-3" /> : null}
             {eyebrow}
           </span>
         ) : null}

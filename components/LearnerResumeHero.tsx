@@ -7,7 +7,9 @@ type LearnerResumeHeroProps = {
   children?: ReactNode;
   headingLevel?: "h1" | "h2";
   descriptionClassName?: string;
+  eyebrowClassName?: string;
   progress?: number;
+  compactOnMobile?: boolean;
 };
 
 /** Shared learner hero matching the dashboard's Resume Learning card. */
@@ -18,15 +20,17 @@ export function LearnerResumeHero({
   children,
   headingLevel = "h2",
   descriptionClassName = "mt-2 text-sm text-[var(--br-text-muted)]",
+  eyebrowClassName = "br-learner-header-eyebrow",
   progress,
+  compactOnMobile = false,
 }: LearnerResumeHeroProps) {
   const Heading = headingLevel;
 
   return (
-    <section className="relative min-h-[240px] w-full overflow-hidden rounded-[20px] bg-[var(--br-dark-card)] p-6 text-on-dark shadow-[var(--br-shadow)] md:p-9">
+    <section className={`relative ${compactOnMobile ? "min-h-[220px] pb-4 md:min-h-[240px] md:pb-9" : "min-h-[240px]"} w-full overflow-hidden rounded-[20px] bg-[var(--br-dark-card)] p-6 text-on-dark shadow-[var(--br-shadow)] md:p-9`}>
       <div className="absolute -right-12 -top-14 size-64 rounded-full border-[28px] border-white/5" aria-hidden="true" />
       <div className="relative z-10 max-w-2xl">
-        <span className="inline-flex rounded-full bg-[var(--br-action)] px-3 py-1 text-[11px] font-bold tracking-[.12em]">
+        <span className={eyebrowClassName}>
           {eyebrow}
         </span>
         <Heading className="mt-4 text-2xl font-bold tracking-tight md:text-[28px]">{title}</Heading>

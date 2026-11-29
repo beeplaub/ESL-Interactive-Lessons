@@ -6,7 +6,6 @@ import {
   Bell,
   BookOpen,
   CalendarDays,
-  ClipboardList,
   ClipboardCheck,
   ChevronRight,
   GraduationCap,
@@ -605,7 +604,7 @@ function MobileBottomNav({ active }: { active: ActiveItem }) {
     { href: "/quizzes", label: "Quizzes", icon: HelpCircle, key: "quizzes" },
     { href: "/courses", label: "Courses", icon: BookOpen, key: "courses" },
     { href: "/games", label: "Games", icon: Gamepad2, key: "games" },
-    { href: "/tasks", label: "Tasks", icon: ClipboardList, key: "tasks" },
+    { href: "/community", label: "Community", icon: MessagesSquare, key: "community" },
     { href: "/profile", label: "Profile", icon: User, key: "profile" }
   ];
   return (

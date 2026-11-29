@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays, ChevronLeft, ChevronRight, ClipboardList, Clock3, Radio } from "lucide-react";
+import { ArrowRight, CalendarCheck2, CalendarDays, CheckSquare, ChevronLeft, ChevronRight, ClipboardList, Clock3, Layers3, Radio, Video } from "lucide-react";
 import { addDateKeyDays, dateKeyInScheduleTimeZone, monthKeyForDate, shiftMonthKey, type ScheduleEvent, type ScheduleEventType, SCHEDULE_TIME_ZONE } from "@/lib/schedule";
 
 const weekdayLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -12,6 +12,12 @@ const filterOptions: Array<{ value: "ALL" | ScheduleEventType; label: string }> 
   { value: "ASSIGNMENT", label: "Assignments" },
   { value: "LIVE_CLASS", label: "Live classes" },
   { value: "TASK", label: "Tasks" },
+];
+const homeFilterOptions: Array<{ value: "ALL" | ScheduleEventType; label: string; icon?: typeof Video }> = [
+  { value: "ALL", label: "All" },
+  { value: "LIVE_CLASS", label: "Live classes", icon: Video },
+  { value: "ASSIGNMENT", label: "Assignments", icon: Layers3 },
+  { value: "TASK", label: "My tasks", icon: CheckSquare },
 ];
 
 function eventTypeLabel(type: ScheduleEventType) {
@@ -53,6 +59,39 @@ function formatEventTime(value: string) {
     .format(new Date(value));
 }
 
+function formatHomeEventDate(value: string, type: ScheduleEventType, todayKey: string) {
+  const dateKey = dateKeyInScheduleTimeZone(value);
+  const tomorrowKey = addDateKeyDays(todayKey, 1);
+  const yesterdayKey = addDateKeyDays(todayKey, -1);
+  const dayLabel = dateKey === todayKey
+    ? "today"
+    : dateKey === tomorrowKey
+      ? "tomorrow"
+      : dateKey === yesterdayKey
+        ? "yesterday"
+        : new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: SCHEDULE_TIME_ZONE })
+            .format(new Date(`${dateKey}T12:00:00+06:00`));
+
+  if (type === "LIVE_CLASS") {
+    const day = dateKey === todayKey ? "Today" : dateKey === tomorrowKey ? "Tomorrow" : new Intl.DateTimeFormat(undefined, { weekday: "short", timeZone: SCHEDULE_TIME_ZONE }).format(new Date(value));
+    return `${day} · ${formatEventTime(value)}`;
+  }
+
+  return dateKey < todayKey ? `Overdue · Due ${dayLabel}` : `Due ${dayLabel}`;
+}
+
+function homeActionLabel(type: ScheduleEventType) {
+  if (type === "LIVE_CLASS") return "Join";
+  if (type === "ASSIGNMENT") return "Open";
+  return "Continue";
+}
+
+function HomeScheduleIcon({ type, size = 14 }: { type: ScheduleEventType; size?: number }) {
+  if (type === "LIVE_CLASS") return <Video size={size} />;
+  if (type === "ASSIGNMENT") return <Layers3 size={size} />;
+  return <CheckSquare size={size} />;
+}
+
 export function LearnerScheduleCalendar({
   events,
   todayKey,
@@ -91,8 +130,8 @@ export function LearnerScheduleCalendar({
   const visibleEvents = useMemo(() => events
     .filter(() => monthDataReady)
     .filter((event) => filter === "ALL" || event.type === filter)
-    .filter((event) => selectedDate === "ALL_DATES" || dateKeyInScheduleTimeZone(event.startsAt) === selectedDate)
-    .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime()), [events, filter, monthDataReady, selectedDate]);
+    .filter((event) => mode === "home" || selectedDate === "ALL_DATES" || dateKeyInScheduleTimeZone(event.startsAt) === selectedDate)
+    .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime()), [events, filter, mode, monthDataReady, selectedDate]);
   const visibleDateGroups = useMemo(() => {
     const groups = new Map<string, ScheduleEvent[]>();
     for (const event of visibleEvents) {
@@ -110,67 +149,87 @@ export function LearnerScheduleCalendar({
   }
 
   if (mode === "home") {
+    const homeEvents = visibleEvents.slice(0, 3);
+    const emptyCopy = filter === "ALL"
+      ? "Nothing lined up right now"
+      : `No ${filter === "LIVE_CLASS" ? "live classes" : filter === "ASSIGNMENT" ? "assignments" : "tasks"} lined up right now`;
+
     return (
-      <div className="grid min-w-0 md:grid-cols-[.9fr_1.1fr]">
-        <section aria-label="Choose a date" className="min-w-0 p-5 md:border-r md:border-[var(--br-border)] md:p-6">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="text-[15px] font-bold text-[var(--br-dark-card)]">My Schedule</h2>
-            <Link href="/calendar" className="text-[13px] font-semibold text-[var(--br-chart-primary)] hover:underline">View all</Link>
+      <section className="min-w-0 p-5 md:p-6" aria-label="Coming up" aria-live="polite">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-[15px] font-bold leading-5 text-[var(--br-dark-card)]">Coming up</h2>
+            <p className="mt-0.5 text-[13px] leading-5 text-[var(--br-text-muted)]">Classes, assignments and your own tasks</p>
           </div>
-          <div className="grid grid-cols-7 gap-x-1 gap-y-2 text-center text-[10px] font-bold text-[var(--br-chart-primary)]">
-            {weekdayLabels.map((label, index) => {
-              const selectedWeekday = selectedDate !== "ALL_DATES" && (new Date(`${selectedDate}T00:00:00Z`).getUTCDay() + 6) % 7 === index;
-              return <span key={label} className={`py-1 ${selectedWeekday ? "text-[var(--br-action)]" : ""}`}>{label.slice(0, 1)}</span>;
-            })}
-          </div>
-          <div className="mt-2 grid grid-cols-7 gap-x-1 gap-y-2">
-            {calendarDays.map((dateKey) => {
-              const inMonth = monthKeyForDate(dateKey) === monthKey;
-              const isSelected = dateKey === selectedDate;
-              const count = dateEvents.get(dateKey)?.length ?? 0;
+          <Link href="/calendar" className="shrink-0 pt-0.5 text-[13px] font-semibold text-[var(--br-chart-primary)] hover:underline">View all</Link>
+        </div>
+
+        <div className="mt-4 flex min-w-0 flex-nowrap items-center justify-between gap-1 overflow-hidden border-b border-[var(--br-border)] pb-3 md:justify-start md:gap-2" aria-label="Filter upcoming items">
+          {homeFilterOptions.map((option) => {
+            const Icon = option.icon;
+            const selected = filter === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => setFilter(option.value)}
+                aria-pressed={selected}
+                className={`inline-flex h-7 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border px-1.5 text-[10px] font-semibold transition-colors max-[360px]:gap-0.5 max-[360px]:px-1 max-[360px]:text-[9px] md:h-9 md:gap-2 md:px-3 md:text-[13px] ${selected ? "border-[var(--br-chart-primary)] bg-[var(--br-chart-primary)] text-on-dark" : "border-[var(--br-border-strong)] bg-[var(--br-surface)] text-[var(--br-dark-card)] hover:border-[var(--br-chart-primary)] hover:text-[var(--br-chart-primary)]"}`}
+              >
+                {Icon ? <Icon className={`${selected ? "" : "text-[var(--br-chart-primary)]"} size-3 max-[360px]:size-2.5 md:size-[15px]`} size={15} strokeWidth={1.8} /> : null}
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {homeEvents.length ? (
+          <div className="pt-1">
+            {homeEvents.map((event, index) => {
+              const dateLabel = formatHomeEventDate(event.startsAt, event.type, todayKey);
               return (
-                <button
-                  key={dateKey}
-                  type="button"
-                  disabled={!inMonth}
-                  onClick={() => setSelectedDate(dateKey)}
-                  aria-pressed={isSelected}
-                  aria-label={inMonth ? `${new Intl.DateTimeFormat(undefined, { dateStyle: "full", timeZone: SCHEDULE_TIME_ZONE }).format(new Date(`${dateKey}T12:00:00+06:00`))}${count ? `, ${count} events` : ""}` : undefined}
-                  className={`relative grid aspect-square w-full place-items-center rounded-lg text-xs font-semibold transition ${!inMonth ? "pointer-events-none text-transparent" : isSelected ? "bg-[var(--br-action)] font-bold text-on-dark" : "text-[var(--br-dark-card)] hover:bg-[var(--br-surface-muted)]"}`}
+                <Link
+                  key={event.id}
+                  href={event.href}
+                  className={`group block py-3 transition-colors hover:bg-[var(--br-surface-muted)]/60 ${index < homeEvents.length - 1 ? "border-b border-[var(--br-border)]" : ""}`}
                 >
-                  {inMonth ? Number(dateKey.slice(-2)) : ""}
-                  {inMonth && count ? <span className={`absolute bottom-1 size-1 rounded-full ${isSelected ? "bg-white" : "bg-[var(--br-action)]"}`} aria-hidden="true" /> : null}
-                </button>
+                  <span className="hidden min-w-0 grid-cols-[148px_112px_minmax(0,1fr)_auto] items-center lg:grid">
+                    <span className="min-w-0 truncate border-r border-[var(--br-border)] pr-2.5 text-[13px] font-medium text-[var(--br-text-muted)]">{dateLabel}</span>
+                    <span className="flex min-w-0 items-center border-r border-[var(--br-border)] px-2.5">
+                      <span className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--br-brand-soft)] px-2 py-1 text-[11px] font-semibold text-[var(--br-chart-primary)]">
+                        <HomeScheduleIcon type={event.type} size={13} />{eventTypeLabel(event.type)}
+                      </span>
+                    </span>
+                    <span className="min-w-0 truncate border-r border-[var(--br-border)] px-2.5 text-left text-[14px] font-semibold text-[var(--br-dark-card)] group-hover:text-[var(--br-chart-primary)]">{event.title}</span>
+                    <span className={`justify-self-end pl-2.5 text-[13px] font-semibold ${event.type === "LIVE_CLASS" ? "rounded-lg bg-[var(--br-action)] px-3 py-1.5 text-on-dark" : "text-[var(--br-chart-primary)]"}`}>{homeActionLabel(event.type)}</span>
+                  </span>
+                  <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 lg:hidden">
+                    <span className="truncate text-[12px] font-medium text-[var(--br-text-muted)]">{dateLabel}</span>
+                    <span className={`row-span-2 self-center text-[13px] font-semibold ${event.type === "LIVE_CLASS" ? "rounded-lg bg-[var(--br-action)] px-3 py-1.5 text-on-dark" : "text-[var(--br-chart-primary)]"}`}>{homeActionLabel(event.type)}</span>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--br-brand-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--br-chart-primary)]"><HomeScheduleIcon type={event.type} size={12} />{eventTypeLabel(event.type)}</span>
+                      <span className="truncate text-[13px] font-semibold text-[var(--br-dark-card)] group-hover:text-[var(--br-chart-primary)]">{event.title}</span>
+                    </span>
+                  </span>
+                </Link>
               );
             })}
           </div>
-        </section>
-
-        <section className="min-w-0 border-t border-[var(--br-border)] p-5 md:border-t-0 md:p-6" aria-live="polite">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="text-[15px] font-bold text-[var(--br-dark-card)]">Today’s Agenda</h2>
-            <Link href="/calendar" className="text-[13px] font-semibold text-[var(--br-chart-primary)] hover:underline">View all</Link>
+        ) : (
+          <div className="flex flex-col items-center px-3 pb-1 pt-5 text-center sm:pt-6">
+            <CalendarCheck2 className="size-9 text-[var(--br-border-strong)]" strokeWidth={1.5} aria-hidden="true" />
+            <h3 className="mt-2 text-[15px] font-bold leading-5 text-[var(--br-dark-card)]">{emptyCopy}</h3>
+            <p className="mt-1 text-[13px] leading-5 text-[var(--br-text-muted)]">Your next class, assignment or task will appear here.</p>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[13px] font-semibold text-[var(--br-chart-primary)]">
+              <Link href="/live-classes" className="inline-flex items-center gap-1 hover:underline">Browse classes <ArrowRight size={14} /></Link>
+              <span className="hidden h-5 w-px bg-[var(--br-border-strong)] sm:block" aria-hidden="true" />
+              <Link href="/assignments" className="inline-flex items-center gap-1 hover:underline">View assignments <ArrowRight size={14} /></Link>
+              <span className="hidden h-5 w-px bg-[var(--br-border-strong)] sm:block" aria-hidden="true" />
+              <Link href="/tasks/planner" className="inline-flex items-center gap-1 hover:underline">Plan a task <ArrowRight size={14} /></Link>
+            </div>
           </div>
-          {visibleEvents.length ? (
-            <div className="space-y-2">
-              {visibleEvents.map((event) => (
-                <Link key={event.id} href={event.href} className="flex min-w-0 items-center gap-3 rounded-xl border border-[var(--br-border)] p-3 transition hover:border-[var(--br-brand)]/40 hover:bg-[var(--br-surface-muted)]">
-                  <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${eventTone(event.type)}`}>{eventIcon(event.type)}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-extrabold text-[var(--br-text)]">{event.title}</span>
-                    <span className="mt-0.5 block truncate text-[11px] font-semibold text-[var(--br-text-muted)]">{eventTypeLabel(event.type)}{event.detail ? ` · ${event.detail}` : ""}</span>
-                  </span>
-                  <span className="flex shrink-0 items-center gap-1 text-xs font-bold text-[var(--br-brand)]"><Clock3 size={13} />{formatEventTime(event.startsAt)}</span>
-                </Link>
-              ))}
-            </div>
-          ) : (
-            <div className="grid min-h-[76px] place-items-center rounded-2xl border border-dashed border-[var(--br-border)] px-4 py-3 text-center text-xs text-[var(--br-text-muted)]">
-              <div>Nothing scheduled for today.<Link href="/calendar" className="mt-1 block text-[13px] font-semibold text-[var(--br-chart-primary)] hover:underline">View planner</Link></div>
-            </div>
-          )}
-        </section>
-      </div>
+        )}
+      </section>
     );
   }
 

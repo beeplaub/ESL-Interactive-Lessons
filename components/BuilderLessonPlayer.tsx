@@ -189,11 +189,14 @@ function youtubeVideoId(url: string) {
 function NarrationPill({ src, lessonId, slideId, sourceType = "RECORDED", translationEnabled = false, narrationLanguage = "en", wordTimings = [], onProgressChange, onPreciseTimeChange, onEnded, onPlayingChange, onSpeedChange, onFullscreenControlsReady, autoplayControlled = false }: { src: string; lessonId: string; slideId: string; sourceType?: "RECORDED" | "UPLOADED" | "LINK"; translationEnabled?: boolean; narrationLanguage?: "en" | "bn"; wordTimings?: NarrationWordTiming[]; onProgressChange?: (state: { currentTime: number; duration: number }) => void; onPreciseTimeChange?: (currentTime: number) => void; onEnded?: () => void; onPlayingChange?: (playing: boolean) => void; onSpeedChange?: (speed: number) => void; onFullscreenControlsReady?: (controls: FullscreenNarrationControls | null) => void; autoplayControlled?: boolean }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const youtubeRef = useRef<HTMLIFrameElement>(null);
+  const speedButtonRef = useRef<HTMLButtonElement>(null);
+  const speedMenuPortalRef = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [speed, setSpeed] = useState(1);
   const [speedMenuOpen, setSpeedMenuOpen] = useState(false);
+  const [speedMenuPosition, setSpeedMenuPosition] = useState<{ top: number; left: number } | null>(null);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [audioError, setAudioError] = useState<string | null>(null);
   const [originalFinished, setOriginalFinished] = useState(false);
@@ -204,6 +207,28 @@ function NarrationPill({ src, lessonId, slideId, sourceType = "RECORDED", transl
   const wordTimingsRef = useRef(wordTimings);
   const videoId = useMemo(() => sourceType === "LINK" ? youtubeVideoId(src) : null, [sourceType, src]);
   const isYouTubeAudio = Boolean(videoId);
+
+  useLayoutEffect(() => {
+    if (!speedMenuOpen) { setSpeedMenuPosition(null); return; }
+    const placeMenu = () => {
+      const button = speedButtonRef.current;
+      if (!button) return;
+      const rect = button.getBoundingClientRect();
+      const menuWidth = 104;
+      const menuHeight = 148;
+      setSpeedMenuPosition({
+        left: Math.max(8, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8)),
+        top: Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - menuHeight - 8)),
+      });
+    };
+    placeMenu();
+    window.addEventListener("resize", placeMenu);
+    window.addEventListener("scroll", placeMenu, true);
+    return () => {
+      window.removeEventListener("resize", placeMenu);
+      window.removeEventListener("scroll", placeMenu, true);
+    };
+  }, [speedMenuOpen]);
 
   useEffect(() => { preciseTimeCallbackRef.current = onPreciseTimeChange; }, [onPreciseTimeChange]);
   useEffect(() => { wordTimingsRef.current = wordTimings; }, [wordTimings]);
@@ -364,7 +389,7 @@ function NarrationPill({ src, lessonId, slideId, sourceType = "RECORDED", transl
   useEffect(() => { onProgressChange?.({ currentTime, duration }); }, [currentTime, duration, onProgressChange]);
 
   return (
-    <div className="relative flex w-full min-w-0 flex-col gap-1" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setSpeedMenuOpen(false); }} onKeyDown={(event) => { if (event.key === "Escape") setSpeedMenuOpen(false); }}>
+    <div className="relative flex w-full min-w-0 flex-col gap-1" onBlur={(event) => { const next = event.relatedTarget as Node | null; if (!event.currentTarget.contains(next) && !speedMenuPortalRef.current?.contains(next)) setSpeedMenuOpen(false); }} onKeyDown={(event) => { if (event.key === "Escape") setSpeedMenuOpen(false); }}>
       {isYouTubeAudio ? <iframe
         ref={youtubeRef}
         title="Study audio"
@@ -398,14 +423,14 @@ function NarrationPill({ src, lessonId, slideId, sourceType = "RECORDED", transl
         <button type="button" onClick={() => skip(5)} disabled={isYouTubeAudio} aria-label="Forward 5 seconds" className="relative grid size-8 shrink-0 place-items-center rounded-full text-[var(--br-chart-primary)] transition hover:bg-[var(--br-chart-primary)]/10 disabled:opacity-50 lg:size-8 2xl:size-9"><RotateCcw size={20} className="scale-x-[-1] lg:size-5" /><span className="absolute text-[10px] font-black leading-none">5</span></button>
         <span aria-hidden="true" className="mx-0 h-6 w-px shrink-0 bg-[var(--br-border)] lg:mx-0 lg:h-7 2xl:mx-1" />
         <div className="relative shrink-0">
-          <button type="button" onClick={() => setSpeedMenuOpen((open) => !open)} aria-label={`Playback speed ${speed.toFixed(1)} times`} aria-expanded={speedMenuOpen} aria-haspopup="menu" className="flex h-9 items-center gap-1 rounded-lg px-1.5 text-[13px] font-extrabold text-[var(--br-chart-primary)] transition hover:bg-[var(--br-chart-primary)]/10 lg:h-10 lg:gap-1 lg:pl-1 lg:pr-0.5 lg:text-[13px]">
+          <button ref={speedButtonRef} type="button" onClick={() => setSpeedMenuOpen((open) => !open)} aria-label={`Playback speed ${speed.toFixed(1)} times`} aria-expanded={speedMenuOpen} aria-haspopup="menu" className="flex h-9 items-center gap-1 rounded-lg px-1.5 text-[13px] font-extrabold text-[var(--br-chart-primary)] transition hover:bg-[var(--br-chart-primary)]/10 lg:h-10 lg:gap-1 lg:pl-1 lg:pr-0.5 lg:text-[13px]">
             {speed.toFixed(1)}× <ChevronDown size={16} className="lg:size-4" />
           </button>
-          {speedMenuOpen ? <div role="menu" aria-label="Playback speed" className="absolute right-0 top-full z-50 mt-1 min-w-24 rounded-xl border border-[var(--br-surface-strong)] bg-white p-1 shadow-lg">
-            {speeds.map((s) => <button key={s} type="button" role="menuitemradio" aria-checked={speed === s} onClick={() => setPlaybackSpeed(s)} className={`block w-full rounded-lg px-2.5 py-1.5 text-left text-xs font-bold ${speed === s ? "bg-[var(--br-chart-primary)]/10 text-[var(--br-chart-primary)]" : "text-[var(--br-text)] hover:bg-[var(--br-canvas-elevated)]"}`}>{s === 1 ? "1.0×" : `${s}×`}</button>)}
-          </div> : null}
         </div>
       </div>
+      {speedMenuOpen && speedMenuPosition && typeof document !== "undefined" ? createPortal(<div ref={speedMenuPortalRef} role="menu" aria-label="Playback speed" className="fixed z-[1000] min-w-24 rounded-xl border border-[var(--br-surface-strong)] bg-white p-1 shadow-xl" style={{ top: speedMenuPosition.top, left: speedMenuPosition.left, width: 104, maxHeight: "min(148px, calc(100dvh - 16px))", overflowY: "auto" }}>
+        {speeds.map((s) => <button key={s} type="button" role="menuitemradio" aria-checked={speed === s} onClick={() => setPlaybackSpeed(s)} className={`block w-full rounded-lg px-2.5 py-1.5 text-left text-xs font-bold ${speed === s ? "bg-[var(--br-chart-primary)]/10 text-[var(--br-chart-primary)]" : "text-[var(--br-text)] hover:bg-[var(--br-canvas-elevated)]"}`}>{s === 1 ? "1.0×" : `${s}×`}</button>)}
+      </div>, document.body) : null}
       {audioError ? <p role="alert" className="text-[10px] text-red-700">{audioError}</p> : null}
       {translationError ? <p className="text-[10px] text-red-700">{translationError}</p> : null}
     </div>

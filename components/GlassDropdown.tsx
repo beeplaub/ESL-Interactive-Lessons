@@ -14,6 +14,7 @@ export function GlassDropdown({
   triggerClassName = "",
   align = "left",
   portal = false,
+  bottomInset = 0,
 }: {
   value: string;
   options: GlassDropdownOption[];
@@ -22,6 +23,7 @@ export function GlassDropdown({
   triggerClassName?: string;
   align?: "left" | "right";
   portal?: boolean;
+  bottomInset?: number;
 }) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<{ top: number; left: number; width: number } | null>(null);
@@ -53,7 +55,8 @@ export function GlassDropdown({
       const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12));
       const menuHeight = Math.min(280, options.length * 44 + 12);
       const below = rect.bottom + 8;
-      const top = below + menuHeight <= window.innerHeight - 12 ? below : Math.max(12, rect.top - menuHeight - 8);
+      const usableBottom = window.innerHeight - Math.max(12, bottomInset);
+      const top = below + menuHeight <= usableBottom ? below : Math.max(12, rect.top - menuHeight - 8);
       setPosition({ top, left, width });
     };
     updatePosition();
@@ -63,7 +66,7 @@ export function GlassDropdown({
       window.removeEventListener("resize", updatePosition);
       window.removeEventListener("scroll", updatePosition, true);
     };
-  }, [open, options.length, portal]);
+  }, [bottomInset, open, options.length, portal]);
 
   const menu = open ? (
     <div
