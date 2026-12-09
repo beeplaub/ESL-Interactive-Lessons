@@ -1,7 +1,8 @@
 #!/bin/zsh
 set -euo pipefail
 
-ROOT="/Users/bren/Documents/ESL App"
+SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd -P)"
+ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd -P)"
 NODE_BIN="$(command -v node)"
 SECRET="$(security find-generic-password -a "$(id -un)" -s brenup-ai-gateway-secret -w)"
 

@@ -1,7 +1,8 @@
 #!/bin/zsh
 set -euo pipefail
 
-ROOT="/Users/bren/Documents/ESL App"
+SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd -P)"
+ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd -P)"
 USER_ID="$(id -u)"
 CLOUDFLARED_BIN="$(command -v cloudflared)"
 LAUNCH_AGENTS="$HOME/Library/LaunchAgents"

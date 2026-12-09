@@ -1,7 +1,11 @@
 import { execFileSync, spawn } from "node:child_process";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const root = "/Users/bren/Documents/ESL App";
+const launcherDir = path.dirname(fileURLToPath(import.meta.url));
+const root =
+  process.env.BRENUP_REPOSITORY_ROOT ||
+  (path.basename(launcherDir) === "scripts" ? path.resolve(launcherDir, "..") : process.cwd());
 const account = execFileSync("/usr/bin/id", ["-un"], { encoding: "utf8" }).trim();
 const secret = execFileSync(
   "/usr/bin/security",

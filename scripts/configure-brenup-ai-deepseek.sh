@@ -1,7 +1,8 @@
 #!/bin/zsh
 set -euo pipefail
 
-ROOT="/Users/bren/Documents/ESL App"
+SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd -P)"
+ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd -P)"
 SERVICE_DIR="$HOME/.brenup"
 KEYCHAIN_SERVICE="brenup-deepseek-api-key"
 
