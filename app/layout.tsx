@@ -32,8 +32,15 @@ const jetBrainsMono = localFont({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://www.brenup.com"),
   title: "BrenUp",
-  description: "ESL quizzes and level tests for confident English practice.",
+  description: "Interactive ESL lessons, CEFR courses, quizzes, pronunciation practice and AI feedback to help you learn English online.",
+  openGraph: {
+    type: "website",
+    siteName: "BrenUp",
+    images: [{ url: "/brand/og-image.png", width: 1200, height: 630, alt: "BrenUp: What's your English level? Take the free CEFR level test." }]
+  },
+  twitter: { card: "summary_large_image", images: ["/brand/og-image.png"] },
   icons: {
     icon: [
       { url: "/brand/favicon-32.png", sizes: "32x32", type: "image/png" },

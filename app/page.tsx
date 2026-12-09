@@ -19,10 +19,25 @@ import { getCourseInstructorMap } from "@/lib/courseInstructors";
 import { getCourseDisplayStats } from "@/lib/courseDisplayStats";
 
 export const metadata: Metadata = {
-  title: "BrenUp | Free ESL Quizzes, CEFR Level Test and English Courses",
+  title: { absolute: "Free English Level Test & Interactive ESL Lessons | BrenUp" },
   description:
-    "Practice English with free ESL quizzes, a CEFR level test, instant feedback, leaderboard badges, progress tracking, and guided English courses.",
-  alternates: { canonical: "/" }
+    "Find your CEFR level in minutes, then learn with interactive ESL lessons, guided courses, quizzes and instant AI feedback. Start free today.",
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: "BrenUp",
+    title: "Free English Level Test & Interactive ESL Lessons | BrenUp",
+    description:
+      "Find your CEFR level in minutes, then learn with interactive ESL lessons, guided courses, quizzes and instant AI feedback. Start free today.",
+    images: [{ url: "/brand/og-image.png", width: 1200, height: 630, alt: "BrenUp: What's your English level? Take the free CEFR level test." }]
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Free English Level Test & Interactive ESL Lessons | BrenUp",
+    description:
+      "Find your CEFR level in minutes, then learn with interactive ESL lessons, guided courses, quizzes and instant AI feedback. Start free today.",
+    images: ["/brand/og-image.png"]
+  }
 };
 
 export default async function HomePage() {
