@@ -3,7 +3,7 @@
 import { ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, Headphones, Maximize2, RotateCcw, Save, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { LessonActivityPanel } from "@/components/LessonActivityPanel";
-import type { Database } from "@/types/database.types";
+import type { Database, Json } from "@/types/database.types";
 
 type Lesson = Database["public"]["Tables"]["lessons"]["Row"];
 type Progress = Database["public"]["Tables"]["lesson_progress"]["Row"] | null;
@@ -170,17 +170,23 @@ type PlayerProps = {
   initialProgress: Progress;
 };
 
-function parseSlideNotes(raw: string | null | undefined) {
+function parseSlideNotes(raw: Json | null | undefined) {
   if (!raw) return {};
-  try {
-    const value = JSON.parse(raw) as unknown;
-    if (!value || typeof value !== "object" || Array.isArray(value)) return { "1": raw };
-    return Object.fromEntries(
-      Object.entries(value as Record<string, unknown>).map(([key, note]) => [key, typeof note === "string" ? note : String(note ?? "")])
-    );
-  } catch {
-    return { "1": raw };
+  if (typeof raw === "string") {
+    try {
+      const value = JSON.parse(raw) as unknown;
+      if (!value || typeof value !== "object" || Array.isArray(value)) return { "1": raw };
+      return Object.fromEntries(
+        Object.entries(value as Record<string, unknown>).map(([key, note]) => [key, typeof note === "string" ? note : String(note ?? "")])
+      );
+    } catch {
+      return { "1": raw };
+    }
   }
+  if (typeof raw !== "object" || Array.isArray(raw)) return { "1": String(raw) };
+  return Object.fromEntries(
+    Object.entries(raw).map(([key, note]) => [key, typeof note === "string" ? note : String(note ?? "")])
+  );
 }
 
 function hasGeneratedQuestions(activity: LessonSlideActivity) {

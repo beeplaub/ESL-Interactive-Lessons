@@ -172,23 +172,28 @@ async function saveQuestionAssessmentMetadata(
     : await admin.from("assessment_items").insert(values).select("id").single();
   if (error || !item) throw new Error(error?.message ?? "Could not save question assessment settings.");
 
-  await admin.from("assessment_item_skills").delete().eq("assessment_item_id", item.id);
-  if (assessment?.primarySkillId) {
-    const { error: skillError } = await admin.from("assessment_item_skills").insert({
-      assessment_item_id: item.id,
-      skill_id: assessment.primarySkillId,
-      is_primary: true,
-      weight_percent: 100,
-    });
-    if (skillError) throw new Error(skillError.message);
-  }
-
-  await admin.from("assessment_item_targets").delete().eq("assessment_item_id", item.id);
-  if (assessment?.targetIds.length) {
+  const { error: clearTargetError } = await admin.from("assessment_item_targets").delete().eq("assessment_item_id", item.id);
+  if (clearTargetError) throw new Error(clearTargetError.message);
+  const targetIds = [...new Set(assessment?.targetIds ?? [])];
+  if (targetIds.length) {
+    const [{ data: targets, error: targetReadError }, { data: canonicalMappings, error: mappingReadError }] = await Promise.all([
+      admin.from("learning_targets").select("id,status,review_state").in("id", targetIds),
+      admin.from("learning_target_skill_mappings").select("learning_target_id,is_primary").in("learning_target_id", targetIds),
+    ]);
+    if (targetReadError) throw new Error(targetReadError.message);
+    if (mappingReadError) throw new Error(mappingReadError.message);
+    const publishedTargetIds = new Set((targets ?? []).filter((target) => target.status === "ACTIVE" && target.review_state === "PUBLISHED").map((target) => target.id));
+    const mappedTargetIds = new Set((canonicalMappings ?? []).filter((mapping) => mapping.is_primary).map((mapping) => mapping.learning_target_id));
+    if (targetIds.some((targetId) => !publishedTargetIds.has(targetId) || !mappedTargetIds.has(targetId))) {
+      throw new Error("Choose only active, published targets with a primary canonical skill.");
+    }
     const { error: targetError } = await admin.from("assessment_item_targets").insert(
-      assessment.targetIds.map((learningTargetId) => ({
+      targetIds.map((learningTargetId) => ({
         assessment_item_id: item.id,
         learning_target_id: learningTargetId,
+        mapping_status: "PUBLISHED",
+        mapping_source: "CREATOR",
+        updated_at: new Date().toISOString(),
       })),
     );
     if (targetError) throw new Error(targetError.message);

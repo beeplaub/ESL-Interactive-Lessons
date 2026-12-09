@@ -8,11 +8,38 @@ import { recalculateCourseAssessment } from "@/lib/courseAssessmentService";
 export type ObeActionResult = { success: boolean; error?: string };
 
 function message(error: unknown) {
-  return error instanceof Error ? error.message : "The change could not be saved.";
+  if (error instanceof Error) return error.message;
+  if (error && typeof error === "object" && "message" in error) return String((error as { message?: unknown }).message ?? "The change could not be saved.");
+  return "The change could not be saved.";
 }
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
+}
+
+type TargetActionMappingInput = { targetId: string; actionId: string; scopeText: string };
+
+function parseTargetActionMappings(value: FormDataEntryValue | null): TargetActionMappingInput[] {
+  if (!value) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(String(value));
+  } catch {
+    throw new Error("The target-action mapping could not be read.");
+  }
+  if (!Array.isArray(parsed)) throw new Error("The target-action mapping could not be read.");
+  const unique = new Map<string, TargetActionMappingInput>();
+  for (const item of parsed) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const targetId = typeof row.targetId === "string" ? row.targetId.trim() : "";
+    const actionId = typeof row.actionId === "string" ? row.actionId.trim() : "";
+    const scopeText = typeof row.scopeText === "string" ? row.scopeText.trim() : "";
+    if (!targetId || !actionId) continue;
+    const scopeKey = scopeText.toLocaleLowerCase();
+    unique.set(`${targetId}:${actionId}:${scopeKey}`, { targetId, actionId, scopeText });
+  }
+  return [...unique.values()];
 }
 
 async function refreshCourseEvidence(courseId: string) {
@@ -256,11 +283,14 @@ export async function saveAssessmentItemMetadata(formData: FormData): Promise<Ob
   try {
     const sourceType = text(formData.get("sourceType"));
     const sourceId = text(formData.get("sourceId"));
+    const adminReview = text(formData.get("adminReview")) === "true";
     if (!["QUIZ_QUESTION", "LESSON_ACTIVITY_QUESTION"].includes(sourceType)) throw new Error("Invalid assessment source.");
     if (!sourceId) throw new Error("Complete the scoring fields.");
 
     const admin = createAdminClient();
-    if (sourceType === "LESSON_ACTIVITY_QUESTION") {
+    if (adminReview) {
+      await requireAdmin();
+    } else if (sourceType === "LESSON_ACTIVITY_QUESTION") {
       const { data: activity } = await admin.from("lesson_slide_activities").select("lesson_id").eq("id", sourceId).maybeSingle();
       if (!activity) throw new Error("That activity no longer exists.");
       await requireLessonAccess(activity.lesson_id);
@@ -273,10 +303,62 @@ export async function saveAssessmentItemMetadata(formData: FormData): Promise<Ob
     const sourceItemKey = text(formData.get("sourceItemKey"));
     const promptSnapshot = text(formData.get("promptSnapshot")) || null;
     const lessonOutcomeId = text(formData.get("lessonOutcomeId")) || null;
-    const primarySkillId = text(formData.get("primarySkillId")) || null;
     const maxPoints = Number(formData.get("maxPoints") || 1);
     const analyticalWeight = Number(formData.get("analyticalWeight") || 1);
     if (!sourceItemKey || maxPoints <= 0 || analyticalWeight <= 0) throw new Error("Complete the scoring fields.");
+
+    const targetActionFlow = formData.has("targetActionMappings");
+    const targetActionMappings = parseTargetActionMappings(formData.get("targetActionMappings"));
+    if (targetActionFlow && !targetActionMappings.length) {
+      throw new Error("Choose a learning target and an action before saving this question.");
+    }
+    const targetIds = targetActionFlow
+      ? [...new Set(targetActionMappings.map((mapping) => mapping.targetId))]
+      : [...new Set(formData.getAll("targetIds").map(String).filter(Boolean))];
+    let canonicalMappings: Array<{ learning_target_id: string; skill_id: string; is_primary: boolean }> = [];
+    if (adminReview) {
+      if (!targetIds.length) throw new Error("Choose at least one learning target.");
+      const [{ data: targets }, { data: loadedCanonicalMappings }] = await Promise.all([
+        admin.from("learning_targets").select("id,status,review_state").in("id", targetIds),
+        admin.from("learning_target_skill_mappings").select("learning_target_id,skill_id,is_primary").in("learning_target_id", targetIds),
+      ]);
+      canonicalMappings = loadedCanonicalMappings ?? [];
+      if ((targets ?? []).length !== targetIds.length || (targets ?? []).some((target) => target.status !== "ACTIVE" || target.review_state !== "PUBLISHED")) throw new Error("Choose only active, published learning targets.");
+      const targetIdsWithPrimarySkill = new Set((canonicalMappings ?? []).filter((mapping) => mapping.is_primary).map((mapping) => mapping.learning_target_id));
+      if (targetIds.some((targetId) => !targetIdsWithPrimarySkill.has(targetId))) throw new Error("Choose only targets with a primary canonical skill.");
+    } else if (targetIds.length) {
+      const [{ data: targets, error: targetError }, { data: loadedCanonicalMappings, error: mappingError }] = await Promise.all([
+        admin.from("learning_targets").select("id,status,review_state").in("id", targetIds),
+        admin.from("learning_target_skill_mappings").select("learning_target_id,skill_id,is_primary").in("learning_target_id", targetIds),
+      ]);
+      if (targetError) throw targetError;
+      if (mappingError) throw mappingError;
+      canonicalMappings = loadedCanonicalMappings ?? [];
+      const publishedTargetIds = new Set((targets ?? []).filter((target) => target.status === "ACTIVE" && target.review_state === "PUBLISHED").map((target) => target.id));
+      const mappedTargetIds = new Set((canonicalMappings ?? []).filter((mapping) => mapping.is_primary).map((mapping) => mapping.learning_target_id));
+      if (targetIds.some((targetId) => !publishedTargetIds.has(targetId) || !mappedTargetIds.has(targetId))) throw new Error("Choose only active, published targets with a primary canonical skill.");
+    }
+
+    if (targetActionFlow) {
+      const actionIds = [...new Set(targetActionMappings.map((mapping) => mapping.actionId))];
+      const [{ data: actions, error: actionError }, { data: actionSkillMappings, error: actionSkillError }] = await Promise.all([
+        (admin as any).from("learning_action_components").select("id,status,review_state").in("id", actionIds),
+        (admin as any).from("learning_action_skill_mappings").select("action_id,skill_id").in("action_id", actionIds),
+      ]);
+      if (actionError) throw actionError;
+      if (actionSkillError) throw actionSkillError;
+      if ((actions ?? []).length !== actionIds.length || (actions ?? []).some((action: { status: string; review_state: string }) => action.status !== "ACTIVE" || action.review_state !== "PUBLISHED")) {
+        throw new Error("Choose only active, published actions.");
+      }
+      const primarySkillByTarget = new Map(canonicalMappings.filter((mapping) => mapping.is_primary).map((mapping) => [mapping.learning_target_id, mapping.skill_id]));
+      const applicableActions = new Set((actionSkillMappings ?? []).map((mapping: { action_id: string; skill_id: string }) => `${mapping.action_id}:${mapping.skill_id}`));
+      for (const mapping of targetActionMappings) {
+        const skillId = primarySkillByTarget.get(mapping.targetId);
+        if (!skillId || !applicableActions.has(`${mapping.actionId}:${skillId}`)) {
+          throw new Error("Choose an action that is available for the target's canonical skill.");
+        }
+      }
+    }
 
     const query = admin.from("assessment_items").select("id");
     const { data: existing, error: readError } = sourceType === "QUIZ_QUESTION"
@@ -300,39 +382,109 @@ export async function saveAssessmentItemMetadata(formData: FormData): Promise<Ob
       : await admin.from("assessment_items").insert(values).select("id").single();
     if (error || !saved) throw error ?? new Error("Assessment item was not saved.");
 
-    await admin.from("assessment_item_skills").delete().eq("assessment_item_id", saved.id);
-    if (primarySkillId) {
-      const { error: skillError } = await admin.from("assessment_item_skills").insert({
-        assessment_item_id: saved.id,
-        skill_id: primarySkillId,
-        is_primary: true,
-        weight_percent: 100,
-      });
-      if (skillError) throw skillError;
-    }
-
-    const targetIds = formData.getAll("targetIds").map(String).filter(Boolean);
-    await admin.from("assessment_item_targets").delete().eq("assessment_item_id", saved.id);
+    const { error: clearTargetError } = await admin.from("assessment_item_targets").delete().eq("assessment_item_id", saved.id);
+    if (clearTargetError) throw clearTargetError;
     if (targetIds.length) {
       const { error: targetError } = await admin.from("assessment_item_targets").insert(
         targetIds.map((learningTargetId) => ({
           assessment_item_id: saved.id,
           learning_target_id: learningTargetId,
+          mapping_status: "PUBLISHED",
+          mapping_source: adminReview ? "ADMIN_REVIEW" : "CREATOR",
+          updated_at: new Date().toISOString(),
         })),
       );
       if (targetError) throw targetError;
     }
+    if (targetActionFlow) {
+      const { error: clearTargetActionError } = await (admin as any).from("assessment_item_target_actions").delete().eq("assessment_item_id", saved.id);
+      if (clearTargetActionError) throw clearTargetActionError;
+      const now = new Date().toISOString();
+      const { error: targetActionError } = await (admin as any).from("assessment_item_target_actions").insert(
+        targetActionMappings.map((mapping) => ({
+          assessment_item_id: saved.id,
+          learning_target_id: mapping.targetId,
+          action_id: mapping.actionId,
+          scope_key: mapping.scopeText.toLocaleLowerCase(),
+          scope_text: mapping.scopeText || null,
+          mapping_status: "PUBLISHED",
+          mapping_source: adminReview ? "ADMIN_REVIEW" : "CREATOR",
+          updated_at: now,
+        })),
+      );
+      if (targetActionError) throw targetActionError;
+    }
+    const { error: ledgerError } = await admin.from("assessment_item_target_migration_ledger").upsert({
+      assessment_item_id: saved.id,
+      decision_status: targetIds.length ? "MIGRATED" : "PENDING",
+      target_snapshot: targetIds,
+      notes: targetIds.length ? null : "Awaiting canonical target selection.",
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "assessment_item_id" });
+    if (ledgerError) throw ledgerError;
     const contentColumn = sourceType === "QUIZ_QUESTION" ? "quiz_id" : "lesson_id";
     const contentTable = sourceType === "QUIZ_QUESTION" ? "quiz_questions" : "lesson_slide_activities";
     const { data: source } = await admin.from(contentTable).select(contentColumn).eq("id", sourceId).maybeSingle();
     const contentId = source ? (source as Record<string, unknown>)[contentColumn] as string | undefined : undefined;
     if (contentId) {
+      if (sourceType === "LESSON_ACTIVITY_QUESTION") revalidateLessonBuilder(contentId);
       const { data: placements } = await admin.from("course_items").select("course_id").eq(contentColumn, contentId);
       await Promise.all(Array.from(new Set((placements ?? []).map((placement) => placement.course_id))).map((courseId) => refreshCourseEvidence(courseId)));
     }
+    revalidatePath("/admin/obe");
     return { success: true };
   } catch (error) {
     console.error("saveAssessmentItemMetadata failed", error);
+    return { success: false, error: message(error) };
+  }
+}
+
+export async function deferAssessmentItemMapping(formData: FormData): Promise<ObeActionResult> {
+  try {
+    const { user } = await requireAdmin();
+    const assessmentItemId = text(formData.get("assessmentItemId"));
+    const notes = text(formData.get("notes"));
+    if (!assessmentItemId || !notes) throw new Error("Add a reason before deferring this mapping.");
+    const admin = createAdminClient();
+    const { data: item, error: itemError } = await admin.from("assessment_items").select("id,status").eq("id", assessmentItemId).maybeSingle();
+    if (itemError) throw itemError;
+    if (!item || item.status !== "ACTIVE") throw new Error("That assessment item is no longer active.");
+    const { error } = await admin.from("assessment_item_target_migration_ledger").upsert({
+      assessment_item_id: assessmentItemId,
+      decision_status: "DEFERRED",
+      notes,
+      reviewed_by: user.id,
+      reviewed_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "assessment_item_id" });
+    if (error) throw error;
+    revalidatePath("/admin/obe");
+    return { success: true };
+  } catch (error) {
+    console.error("deferAssessmentItemMapping failed", error);
+    return { success: false, error: message(error) };
+  }
+}
+
+export async function reopenAssessmentItemMapping(formData: FormData): Promise<ObeActionResult> {
+  try {
+    const { user } = await requireAdmin();
+    const assessmentItemId = text(formData.get("assessmentItemId"));
+    if (!assessmentItemId) throw new Error("That assessment item could not be identified.");
+    const admin = createAdminClient();
+    const { error } = await admin.from("assessment_item_target_migration_ledger").upsert({
+      assessment_item_id: assessmentItemId,
+      decision_status: "PENDING",
+      notes: null,
+      reviewed_by: user.id,
+      reviewed_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "assessment_item_id" });
+    if (error) throw error;
+    revalidatePath("/admin/obe");
+    return { success: true };
+  } catch (error) {
+    console.error("reopenAssessmentItemMapping failed", error);
     return { success: false, error: message(error) };
   }
 }
@@ -342,22 +494,126 @@ export async function createLearningTarget(formData: FormData): Promise<ObeActio
     const { user } = await requireAdmin();
     const label = text(formData.get("label"));
     const targetType = text(formData.get("targetType"));
+    const description = text(formData.get("description")) || null;
+    if (!["VOCABULARY", "IDIOM", "GRAMMAR", "FUNCTIONAL_LANGUAGE", "PRONUNCIATION", "OTHER"].includes(targetType)) {
+      throw new Error("Choose a valid target type.");
+    }
     if (!label) throw new Error("Write a learning target.");
     const normalizedLabel = label.toLocaleLowerCase().replace(/\s+/g, " ").trim();
     const admin = createAdminClient();
-    const { data, error } = await admin.from("learning_targets").upsert({
+    const { data: existing, error: existingError } = await admin
+      .from("learning_targets")
+      .select("id")
+      .eq("target_type", targetType)
+      .eq("normalized_label", normalizedLabel)
+      .maybeSingle();
+    if (existingError) throw existingError;
+    if (existing) {
+      revalidatePath("/admin/obe");
+      return { success: true, id: existing.id };
+    }
+    const { data, error } = await admin.from("learning_targets").insert({
       target_type: targetType,
       label,
+      description,
       normalized_label: normalizedLabel,
       created_by: user.id,
       status: "ACTIVE",
+      review_state: "DRAFT",
       updated_at: new Date().toISOString(),
-    }, { onConflict: "target_type,normalized_label" }).select("id").single();
+    }).select("id").single();
     if (error || !data) throw error ?? new Error("Learning target was not saved.");
     revalidatePath("/admin/obe");
     return { success: true, id: data.id };
   } catch (error) {
     console.error("createLearningTarget failed", error);
+    return { success: false, error: message(error) };
+  }
+}
+
+export async function setLearningTargetReviewState(formData: FormData): Promise<ObeActionResult> {
+  try {
+    await requireAdmin();
+    const targetId = text(formData.get("targetId"));
+    const nextState = text(formData.get("reviewState"));
+    if (!targetId || !["DRAFT", "REVIEWED", "PUBLISHED"].includes(nextState)) {
+      throw new Error("Choose a valid target review state.");
+    }
+    const admin = createAdminClient();
+    const [{ data: target, error: targetError }, { data: skillMappings, error: mappingError }] = await Promise.all([
+      admin.from("learning_targets").select("id,status,description,review_state").eq("id", targetId).maybeSingle(),
+      admin.from("learning_target_skill_mappings").select("skill_id,is_primary").eq("learning_target_id", targetId),
+    ]);
+    if (targetError) throw targetError;
+    if (mappingError) throw mappingError;
+    if (!target) throw new Error("That learning target no longer exists.");
+    if (target.status !== "ACTIVE") throw new Error("Restore the target before changing its review state.");
+    if (nextState !== "DRAFT") {
+      if (!target.description?.trim()) throw new Error("Add a learner-facing description before review or publication.");
+      if (!(skillMappings ?? []).some((mapping) => mapping.is_primary)) throw new Error("Assign a primary canonical skill before review or publication.");
+    }
+    const { error } = await admin.from("learning_targets").update({
+      review_state: nextState,
+      updated_at: new Date().toISOString(),
+    }).eq("id", targetId);
+    if (error) throw error;
+    revalidatePath("/admin/obe");
+    revalidatePath("/language-profile");
+    return { success: true };
+  } catch (error) {
+    console.error("setLearningTargetReviewState failed", error);
+    return { success: false, error: message(error) };
+  }
+}
+
+export async function updateLearningTarget(formData: FormData): Promise<ObeActionResult> {
+  try {
+    await requireAdmin();
+    const targetId = text(formData.get("targetId"));
+    const label = text(formData.get("label"));
+    const targetType = text(formData.get("targetType"));
+    const description = text(formData.get("description")) || null;
+    const status = text(formData.get("status")) || "ACTIVE";
+    if (!targetId || !label) throw new Error("A target and label are required.");
+    if (!["VOCABULARY", "IDIOM", "GRAMMAR", "FUNCTIONAL_LANGUAGE", "PRONUNCIATION", "OTHER"].includes(targetType)) {
+      throw new Error("Choose a valid target type.");
+    }
+    if (!["ACTIVE", "ARCHIVED"].includes(status)) throw new Error("Choose a valid target status.");
+    const normalizedLabel = label.toLocaleLowerCase().replace(/\s+/g, " ").trim();
+    const admin = createAdminClient();
+    const { data: existing, error: existingError } = await admin
+      .from("learning_targets")
+      .select("id,label,target_type,description,review_state")
+      .eq("id", targetId)
+      .maybeSingle();
+    if (existingError) throw existingError;
+    if (!existing) throw new Error("That learning target no longer exists.");
+    if (existing.review_state === "PUBLISHED" && status === "ACTIVE" && (existing.label !== label || existing.target_type !== targetType || (existing.description ?? null) !== description)) {
+      throw new Error("Published targets are immutable. Return this target to draft before editing it.");
+    }
+    const { data: duplicate, error: duplicateError } = await admin
+      .from("learning_targets")
+      .select("id")
+      .eq("target_type", targetType)
+      .eq("normalized_label", normalizedLabel)
+      .neq("id", targetId)
+      .maybeSingle();
+    if (duplicateError) throw duplicateError;
+    if (duplicate) throw new Error("Another learning target already uses this type and label.");
+    const { error } = await admin.from("learning_targets").update({
+      target_type: targetType,
+      label,
+      normalized_label: normalizedLabel,
+      description,
+      status,
+      updated_at: new Date().toISOString(),
+    }).eq("id", targetId);
+    if (error) throw error;
+    revalidatePath("/admin/obe");
+    revalidatePath("/language-profile");
+    return { success: true };
+  } catch (error) {
+    console.error("updateLearningTarget failed", error);
     return { success: false, error: message(error) };
   }
 }
@@ -394,6 +650,139 @@ export async function createLearningSkill(formData: FormData): Promise<ObeAction
     return { success: true };
   } catch (error) {
     console.error("createLearningSkill failed", error);
+    return { success: false, error: message(error) };
+  }
+}
+
+export async function createLearningTaxonomyCategory(formData: FormData): Promise<ObeActionResult> {
+  try {
+    await requireAdmin();
+    const skillId = text(formData.get("skillId"));
+    const name = text(formData.get("name"));
+    const slug = text(formData.get("slug")) || name.toLocaleLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    if (!skillId || !name || !slug) throw new Error("Choose a skill and write a category name.");
+    const parentId = text(formData.get("parentId")) || null;
+    const admin = createAdminClient();
+    const { data: skill, error: skillError } = await admin
+      .from("learning_skills")
+      .select("id,parent_id,status")
+      .eq("id", skillId)
+      .maybeSingle();
+    if (skillError) throw skillError;
+    if (!skill || skill.status !== "ACTIVE" || skill.parent_id) {
+      throw new Error("Categories must belong to an active top-level skill.");
+    }
+    if (parentId) {
+      const { data: parent, error: parentError } = await admin
+        .from("learning_taxonomy_nodes")
+        .select("id,skill_id,status")
+        .eq("id", parentId)
+        .maybeSingle();
+      if (parentError) throw parentError;
+      if (!parent || parent.status !== "ACTIVE" || parent.skill_id !== skillId) throw new Error("The parent category must belong to the selected skill.");
+    }
+    const { data: duplicate, error: duplicateError } = await admin
+      .from("learning_taxonomy_nodes")
+      .select("id")
+      .eq("skill_id", skillId)
+      .eq("slug", slug)
+      .maybeSingle();
+    if (duplicateError) throw duplicateError;
+    if (duplicate) throw new Error("That category slug already exists for this skill.");
+    const { error } = await admin.from("learning_taxonomy_nodes").insert({
+      skill_id: skillId,
+      parent_id: parentId,
+      slug,
+      name,
+      description: text(formData.get("description")) || null,
+      position: Math.max(1, Number(formData.get("position") || 1)),
+      status: "ACTIVE",
+    });
+    if (error) throw error;
+    revalidatePath("/admin/obe");
+    return { success: true };
+  } catch (error) {
+    console.error("createLearningTaxonomyCategory failed", error);
+    return { success: false, error: message(error) };
+  }
+}
+
+export async function createLearningTaxonomyTag(formData: FormData): Promise<ObeActionResult> {
+  try {
+    await requireAdmin();
+    const facet = text(formData.get("facet"));
+    const label = text(formData.get("label"));
+    const slug = text(formData.get("slug")) || label.toLocaleLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    if (!facet || !label || !slug) throw new Error("Facet, label, and slug are required.");
+    const admin = createAdminClient();
+    const { error } = await admin.from("learning_taxonomy_tags").insert({ facet, label, slug, status: "ACTIVE" });
+    if (error) throw error;
+    revalidatePath("/admin/obe");
+    return { success: true };
+  } catch (error) {
+    console.error("createLearningTaxonomyTag failed", error);
+    return { success: false, error: message(error) };
+  }
+}
+
+export async function saveLearningTargetClassification(formData: FormData): Promise<ObeActionResult> {
+  try {
+    await requireAdmin();
+    const targetId = text(formData.get("targetId"));
+    const primarySkillId = text(formData.get("primarySkillId"));
+    const selectedSkillIds = [...new Set(formData.getAll("skillIds").map(String).filter(Boolean))];
+    const categoryIds = [...new Set(formData.getAll("categoryIds").map(String).filter(Boolean))];
+    const tagIds = [...new Set(formData.getAll("tagIds").map(String).filter(Boolean))];
+    const skillIds = [...new Set([primarySkillId, ...selectedSkillIds].filter(Boolean))];
+    if (!targetId || !primarySkillId) throw new Error("Choose a primary skill for this target.");
+    const admin = createAdminClient();
+    const mappingProbe = await admin.from("learning_target_skill_mappings").select("learning_target_id").limit(1);
+    if (mappingProbe.error) throw new Error("The language-profile taxonomy migration must be applied before target classification can be edited.");
+    const { data: target, error: targetError } = await admin
+      .from("learning_targets")
+      .select("id,status")
+      .eq("id", targetId)
+      .maybeSingle();
+    if (targetError) throw targetError;
+    if (!target || target.status !== "ACTIVE") throw new Error("Choose an active learning target.");
+    const { data: validSkills, error: skillsError } = await admin
+      .from("learning_skills")
+      .select("id,parent_id,status")
+      .in("id", skillIds);
+    if (skillsError) throw skillsError;
+    if ((validSkills ?? []).length !== skillIds.length || (validSkills ?? []).some((skill) => skill.status !== "ACTIVE" || skill.parent_id)) {
+      throw new Error("Choose active top-level skills for the canonical profile mapping.");
+    }
+    const { data: validCategories, error: categoriesError } = categoryIds.length
+      ? await admin.from("learning_taxonomy_nodes").select("id,skill_id,status").in("id", categoryIds)
+      : { data: [], error: null };
+    if (categoriesError) throw categoriesError;
+    if ((validCategories ?? []).length !== categoryIds.length || (validCategories ?? []).some((category) => category.status !== "ACTIVE")) {
+      throw new Error("One or more selected categories are no longer active.");
+    }
+    if ((validCategories ?? []).some((category) => !skillIds.includes(category.skill_id))) {
+      throw new Error("Each category must belong to one of the selected skills.");
+    }
+    const { data: validTags, error: tagsError } = tagIds.length
+      ? await admin.from("learning_taxonomy_tags").select("id,status").in("id", tagIds)
+      : { data: [], error: null };
+    if (tagsError) throw tagsError;
+    if ((validTags ?? []).length !== tagIds.length || (validTags ?? []).some((tag) => tag.status !== "ACTIVE")) {
+      throw new Error("One or more selected tags are no longer active.");
+    }
+    const { error: saveError } = await admin.rpc("save_learning_target_classification", {
+      p_target_id: targetId,
+      p_primary_skill_id: primarySkillId,
+      p_skill_ids: skillIds,
+      p_category_ids: categoryIds,
+      p_tag_ids: tagIds,
+    });
+    if (saveError) throw saveError;
+    revalidatePath("/admin/obe");
+    revalidatePath("/language-profile");
+    return { success: true };
+  } catch (error) {
+    console.error("saveLearningTargetClassification failed", error);
     return { success: false, error: message(error) };
   }
 }

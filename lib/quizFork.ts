@@ -103,22 +103,6 @@ export async function forkQuizForCourse(
   for (const [sourceId, copyId] of assessmentItemIdMap) mappingOptions?.assessmentItemIds?.set(sourceId, copyId);
   const oldAssessmentItemIds = Array.from(assessmentItemIdMap.keys());
 
-  const { data: sourceSkills } = await admin
-    .from("assessment_item_skills")
-    .select("assessment_item_id, skill_id, is_primary, weight_percent")
-    .in("assessment_item_id", oldAssessmentItemIds);
-  if (sourceSkills?.length) {
-    const { error } = await admin.from("assessment_item_skills").insert(
-      sourceSkills.map((row) => ({
-        assessment_item_id: assessmentItemIdMap.get(row.assessment_item_id),
-        skill_id: row.skill_id,
-        is_primary: row.is_primary,
-        weight_percent: row.weight_percent,
-      }))
-    );
-    if (error) throw new Error(error.message);
-  }
-
   const { data: sourceTargets } = await admin
     .from("assessment_item_targets")
     .select("assessment_item_id, learning_target_id")
@@ -128,6 +112,9 @@ export async function forkQuizForCourse(
       sourceTargets.map((row) => ({
         assessment_item_id: assessmentItemIdMap.get(row.assessment_item_id),
         learning_target_id: row.learning_target_id,
+        mapping_status: "PUBLISHED",
+        mapping_source: "IMPORT",
+        updated_at: new Date().toISOString(),
       }))
     );
     if (error) throw new Error(error.message);

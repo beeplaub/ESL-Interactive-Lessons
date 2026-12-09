@@ -67,7 +67,7 @@ export default async function LessonBuilderPage({ params }: { params: Promise<{ 
     supabase.from("course_items").select("id,course_id,section_id,position,assessment_weight,courses(title,cover_image_path,thumbnail_path),course_sections(title)").eq("lesson_id", id).order("position", { ascending: true }),
     courseOutcomesQuery,
     supabase.from("learning_skills").select("id,parent_id,name,slug").eq("status", "ACTIVE").order("position", { ascending: true }),
-    supabase.from("learning_targets").select("id,target_type,label").eq("status", "ACTIVE").order("label", { ascending: true }),
+    supabase.from("learning_targets").select("id,target_type,label,review_state").eq("status", "ACTIVE").eq("review_state", "PUBLISHED").order("label", { ascending: true }),
   ]);
 
   if (lessonResult.error) throw new Error(`Lesson could not be loaded: ${lessonResult.error.message}`);
@@ -91,7 +91,17 @@ export default async function LessonBuilderPage({ params }: { params: Promise<{ 
   if (assessmentItemsResult.error) throw new Error(`Assessment items could not be loaded: ${assessmentItemsResult.error.message}`);
   const assessmentItems = assessmentItemsResult.data;
   const assessmentIds = (assessmentItems ?? []).map((item) => item.id);
-  const [{ data: outcomeMappings }, { data: assessmentSkills }, { data: assessmentTargets }] = await Promise.all([
+  const [
+    { data: outcomeMappings },
+    { data: assessmentSkills },
+    { data: assessmentTargets },
+    { data: targetSkillMappings },
+    { data: targetCategoryMappings },
+    { data: categories },
+    { data: actionComponents },
+    { data: actionSkillMappings },
+    { data: assessmentTargetActions },
+  ] = await Promise.all([
     placementIds.length
       ? supabase.from("course_lesson_outcome_mappings").select("*").in("course_item_id", placementIds)
       : Promise.resolve({ data: [] }),
@@ -100,6 +110,14 @@ export default async function LessonBuilderPage({ params }: { params: Promise<{ 
       : Promise.resolve({ data: [] }),
     assessmentIds.length
       ? supabase.from("assessment_item_targets").select("*").in("assessment_item_id", assessmentIds)
+      : Promise.resolve({ data: [] }),
+    (supabase as any).from("learning_target_skill_mappings").select("learning_target_id,skill_id,is_primary"),
+    (supabase as any).from("learning_target_taxonomy").select("learning_target_id,taxonomy_node_id"),
+    (supabase as any).from("learning_taxonomy_nodes").select("id,skill_id,name,slug,status").eq("status", "ACTIVE").order("name", { ascending: true }),
+    (supabase as any).from("learning_action_components").select("id,slug,name,definition,evidence_mode,status,review_state").eq("status", "ACTIVE").eq("review_state", "PUBLISHED").order("name", { ascending: true }),
+    (supabase as any).from("learning_action_skill_mappings").select("action_id,skill_id"),
+    assessmentIds.length
+      ? (supabase as any).from("assessment_item_target_actions").select("assessment_item_id,learning_target_id,action_id,scope_key,scope_text,mapping_status").in("assessment_item_id", assessmentIds)
       : Promise.resolve({ data: [] }),
   ]);
 
@@ -131,9 +149,15 @@ export default async function LessonBuilderPage({ params }: { params: Promise<{ 
         outcomeMappings: outcomeMappings ?? [],
         skills: skillsResult.data ?? [],
         learningTargets: learningTargetsResult.data ?? [],
+        targetSkillMappings: targetSkillMappings ?? [],
+        targetCategoryMappings: targetCategoryMappings ?? [],
+        categories: categories ?? [],
+        actionComponents: actionComponents ?? [],
+        actionSkillMappings: actionSkillMappings ?? [],
         assessmentItems: assessmentItems ?? [],
         assessmentSkills: assessmentSkills ?? [],
         assessmentTargets: assessmentTargets ?? [],
+        assessmentTargetActions: assessmentTargetActions ?? [],
       }}
     />
   );

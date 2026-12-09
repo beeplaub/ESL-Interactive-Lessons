@@ -14,7 +14,7 @@ export default async function NewQuizPage() {
       .order("created_at", { ascending: false })
       .limit(500),
     admin.from("learning_skills").select("id,parent_id,name,slug").eq("status", "ACTIVE").order("position"),
-    admin.from("learning_targets").select("id,target_type,label").eq("status", "ACTIVE").order("label"),
+    admin.from("learning_targets").select("id,target_type,label,review_state").eq("status", "ACTIVE").eq("review_state", "PUBLISHED").order("label"),
   ]);
 
   return (

@@ -7,6 +7,7 @@ type ConfirmOptions = {
   title: string;
   message: string;
   isSoftDelete: boolean;
+  actionLabel?: string;
   onConfirm: () => void | Promise<void>;
 };
 
@@ -122,7 +123,7 @@ export function DeleteConfirmProvider({ children }: { children: ReactNode }) {
                     : "bg-red-600 hover:bg-red-700 shadow-[var(--br-shadow)]"
                 } disabled:opacity-50`}
               >
-                {isPending ? "Deleting..." : "Confirm Delete"}
+                {isPending ? "Working..." : options.actionLabel ?? "Confirm Delete"}
               </button>
             </div>
           </div>

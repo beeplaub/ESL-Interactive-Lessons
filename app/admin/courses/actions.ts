@@ -219,18 +219,13 @@ async function cloneLessonContent(
     }
     if (oldItems?.length) {
       const oldIds = oldItems.map((item) => item.id);
-      const [{ data: skills, error: skillError }, { data: targets, error: targetError }] = await Promise.all([
-        admin.from("assessment_item_skills").select("*").in("assessment_item_id", oldIds),
-        admin.from("assessment_item_targets").select("*").in("assessment_item_id", oldIds),
-      ]);
-      if (skillError) throw new Error(skillError.message);
+      const { data: targets, error: targetError } = await admin
+        .from("assessment_item_targets")
+        .select("*")
+        .in("assessment_item_id", oldIds);
       if (targetError) throw new Error(targetError.message);
-      if (skills?.length) {
-        const { error: copyError } = await admin.from("assessment_item_skills").insert(skills.map((row) => ({ ...without(row, ["created_at"]), assessment_item_id: assessmentItemIds.get(row.assessment_item_id) })));
-        if (copyError) throw new Error(copyError.message);
-      }
       if (targets?.length) {
-        const { error: copyError } = await admin.from("assessment_item_targets").insert(targets.map((row) => ({ ...without(row, ["created_at"]), assessment_item_id: assessmentItemIds.get(row.assessment_item_id) })));
+        const { error: copyError } = await admin.from("assessment_item_targets").insert(targets.map((row) => ({ ...without(row, ["created_at"]), assessment_item_id: assessmentItemIds.get(row.assessment_item_id), mapping_status: "PUBLISHED", mapping_source: "IMPORT", updated_at: new Date().toISOString(), created_by: null })));
         if (copyError) throw new Error(copyError.message);
       }
     }

@@ -16,7 +16,7 @@ export type AttainmentResult = {
   availableWeight: number;
 };
 
-export type ConfidenceBand = "Emerging" | "Developing" | "Secure" | "Strong";
+export type ConfidenceBand = "Building" | "Developing" | "Secure" | "Strong";
 
 export function selectEvidence<T extends EvidencePoint>(
   evidence: T[],
@@ -74,7 +74,7 @@ export function calculateLanguageConfidence(
     .sort((a, b) => new Date(b.completedAt).getTime() - new Date(a.completedAt).getTime())
     .slice(0, 5);
   if (!recent.length) {
-    return { confidencePercent: 0, band: "Emerging" as ConfidenceBand, learned: false };
+    return { confidencePercent: 0, band: "Building" as ConfidenceBand, learned: false };
   }
 
   const recencyWeights = [1, 0.75, 0.56, 0.42, 0.32];
@@ -103,7 +103,7 @@ export function confidenceBand(value: number): ConfidenceBand {
   if (value >= 85) return "Strong";
   if (value >= 70) return "Secure";
   if (value >= 45) return "Developing";
-  return "Emerging";
+  return "Building";
 }
 
 function roundPercent(value: number) {

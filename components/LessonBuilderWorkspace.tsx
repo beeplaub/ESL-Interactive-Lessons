@@ -140,7 +140,12 @@ type ObeData = {
     contribution_weight: number;
   }>;
   skills: Array<{ id: string; parent_id: string | null; name: string; slug: string }>;
-  learningTargets: Array<{ id: string; target_type: string; label: string }>;
+  learningTargets: Array<{ id: string; target_type: string; label: string; review_state?: string }>;
+  targetSkillMappings: Array<{ learning_target_id: string; skill_id: string; is_primary: boolean }>;
+  targetCategoryMappings: Array<{ learning_target_id: string; taxonomy_node_id: string }>;
+  categories: Array<{ id: string; skill_id: string; name: string; slug: string; status: string }>;
+  actionComponents: Array<{ id: string; slug: string; name: string; definition: string; evidence_mode: string; status: string; review_state: string }>;
+  actionSkillMappings: Array<{ action_id: string; skill_id: string }>;
   assessmentItems: Array<{
     id: string;
     lesson_activity_id: string | null;
@@ -151,6 +156,7 @@ type ObeData = {
   }>;
   assessmentSkills: Array<{ assessment_item_id: string; skill_id: string; is_primary: boolean }>;
   assessmentTargets: Array<{ assessment_item_id: string; learning_target_id: string }>;
+  assessmentTargetActions: Array<{ assessment_item_id: string; learning_target_id: string; action_id: string; scope_key: string; scope_text: string | null; mapping_status: string }>;
 };
 
 type Props = { lesson: Lesson; slides: Slide[]; phaseItems?: PhaseItem[]; practiceLinks?: PracticeLink[]; trashedSlides?: TrashedSlide[]; blocks: LessonBlock[]; activities: Activity[]; obe?: ObeData; isAdmin?: boolean; practiceModuleMode?: boolean };
@@ -1458,9 +1464,14 @@ function SelectedSlideEditor({
                       lessonOutcomes={obe.lessonOutcomes}
                       skills={obe.skills}
                       targets={obe.learningTargets}
+                      targetSkillMappings={obe.targetSkillMappings}
+                      targetCategoryMappings={obe.targetCategoryMappings}
+                      categories={obe.categories}
+                      actions={obe.actionComponents}
+                      actionSkillMappings={obe.actionSkillMappings}
                       metadata={obe.assessmentItems}
-                      metadataSkills={obe.assessmentSkills}
                       metadataTargets={obe.assessmentTargets}
+                      metadataTargetActions={obe.assessmentTargetActions}
                     />
                   </div>
                 ))}

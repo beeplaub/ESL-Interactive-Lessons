@@ -276,17 +276,6 @@ function questionPointSuggestion(type: string, correctAnswer: Json) {
   return 1;
 }
 
-function skillOptions(skills: Array<{ id: string; parent_id: string | null; name: string }>) {
-  return skills.filter((skill) => !skill.parent_id).map((parent) => (
-    <optgroup key={parent.id} label={parent.name}>
-      <option value={parent.id}>{parent.name} (general)</option>
-      {skills.filter((skill) => skill.parent_id === parent.id).map((child) => (
-        <option key={child.id} value={child.id}>{child.name}</option>
-      ))}
-    </optgroup>
-  ));
-}
-
 function questionPointTotal(question: BuilderQuestion) {
   return question.assessment.maxPoints;
 }
@@ -295,10 +284,8 @@ export function QuizVisualBuilder({
   initialQuiz,
   initialQuestions = [],
   questionBank = [],
-  skills = [],
   learningTargets = [],
   assessmentItems = [],
-  assessmentSkills = [],
   assessmentTargets = [],
 }: {
   initialQuiz?: InitialQuiz;
@@ -326,7 +313,7 @@ export function QuizVisualBuilder({
           return normalizeInitialQuestion(question, {
             maxPoints: item?.max_points ?? questionPointSuggestion(question.question_type, question.correct_answer),
             analyticalWeight: item?.analytical_weight ?? 1,
-            primarySkillId: item ? assessmentSkills.find((skill) => skill.assessment_item_id === item.id && skill.is_primary)?.skill_id ?? null : null,
+            primarySkillId: null,
             targetIds: item ? assessmentTargets.filter((target) => target.assessment_item_id === item.id).map((target) => target.learning_target_id) : [],
           });
         })
@@ -644,7 +631,6 @@ export function QuizVisualBuilder({
           onDelete={() => {
             confirmDelete({ title: "Delete this question?", message: "This question will be permanently removed from the quiz.", isSoftDelete: false, onConfirm: () => deleteQuestion(selected.id) });
           }}
-          skills={skills}
           learningTargets={learningTargets}
         />
       ) : null}
@@ -759,7 +745,6 @@ function QuestionEditorModal({
   onChange,
   onClose,
   onDelete,
-  skills,
   learningTargets,
 }: {
   question: BuilderQuestion;
@@ -768,7 +753,6 @@ function QuestionEditorModal({
   onChange: (patch: Partial<BuilderQuestion>) => void;
   onClose: () => void;
   onDelete: () => void;
-  skills: Array<{ id: string; parent_id: string | null; name: string; slug: string }>;
   learningTargets: Array<{ id: string; target_type: string; label: string }>;
 }) {
   return (
@@ -812,7 +796,7 @@ function QuestionEditorModal({
           <section className="rounded-xl border border-[var(--br-chart-primary)]/20 bg-[var(--br-surface-muted)] p-3">
             <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--br-chart-primary)]">Measurement</p>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <label className="text-sm font-medium">Skill / subskill<select value={question.assessment.primarySkillId ?? ""} onChange={(event) => onChange({ assessment: { ...question.assessment, primarySkillId: event.target.value || null } })} className="mt-1 w-full rounded-lg border border-[var(--br-border)] bg-surface px-3 py-2 font-normal"><option value="">Not classified</option>{skillOptions(skills)}</select></label>
+              <div className="rounded-lg border border-dashed border-[var(--br-border)] bg-surface px-3 py-2 text-sm text-[var(--br-text-muted)]"><span className="block font-semibold text-ink">Canonical skill</span><span className="mt-1 block text-xs">Derived from the selected learning target.</span></div>
               <label className="text-sm font-medium">Maximum points<input type="number" min="0.01" step="0.01" value={question.assessment.maxPoints} onChange={(event) => onChange({ assessment: { ...question.assessment, maxPoints: Math.max(0.01, Number(event.target.value) || 1) } })} className="mt-1 w-full rounded-lg border border-[var(--br-border)] bg-surface px-3 py-2 font-normal" /></label>
               <label className="text-sm font-medium">Analytical weight<input type="number" min="0.01" step="0.01" value={question.assessment.analyticalWeight} onChange={(event) => onChange({ assessment: { ...question.assessment, analyticalWeight: Math.max(0.01, Number(event.target.value) || 1) } })} className="mt-1 w-full rounded-lg border border-[var(--br-border)] bg-surface px-3 py-2 font-normal" /></label>
             </div>

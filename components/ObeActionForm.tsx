@@ -12,12 +12,18 @@ export function ObeActionForm({
   className,
   successMessage = "Saved.",
   confirmMessage,
+  confirmTitle = "Confirm change?",
+  confirmIsSoftDelete = false,
+  confirmActionLabel = "Confirm Delete",
 }: {
   action: (formData: FormData) => Promise<ObeActionResult>;
   children: ReactNode;
   className?: string;
   successMessage?: string;
   confirmMessage?: string;
+  confirmTitle?: string;
+  confirmIsSoftDelete?: boolean;
+  confirmActionLabel?: string;
 }) {
   const [message, setMessage] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -43,9 +49,10 @@ export function ObeActionForm({
     const formData = new FormData(event.currentTarget);
     if (confirmMessage) {
       confirmDelete({
-        title: "Confirm delete?",
+        title: confirmTitle,
         message: confirmMessage,
-        isSoftDelete: false,
+        isSoftDelete: confirmIsSoftDelete,
+        actionLabel: confirmActionLabel,
         onConfirm: () => doSubmit(formData),
       });
       return;
