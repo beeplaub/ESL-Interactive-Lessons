@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Language Profile Vision</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a product vision a founder reads before approving a build
+   IDEA the BrenUp app itself, shown finished: real screens joined by the evidence route
+   PICTURE a five-station route (admin, creator, learner, evidence, profile) and a live simulation that recalculates every number
+   COLOUR BrenUp tokens: violet canvas, ink #282848, purple #6c3bff, coral #ff7a59, amber #f2b705, green #2fae7a
+   TYPE Plus Jakarta Sans 800 + 400, the app's own face
+   LAYOUT dark brand band with route on top, then one section per stage, each a mock screen beside its rules */
+:root{color-scheme:light dark;--bg:light-dark(#fcf8ff,#14132a);--card:light-dark(#fff,#1e1d3a);--soft:light-dark(#f6f3fb,#27264a);--line:light-dark(#e4e4ee,#36355c);--ink:light-dark(#282848,#f1effa);--mut:light-dark(#6e6e85,#aeacc8);--pur:light-dark(#6c3bff,#9d80ff);--cor:#ff7a59;--amb:#f2b705;--grn:#2fae7a;--hero:light-dark(#282848,#0d0c1f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Plus Jakarta Sans",ui-sans-serif,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance;font-weight:800}
+h2{font-size:clamp(26px,3.2vw,34px);line-height:1.1;letter-spacing:-.02em;margin:0 0 8px;font-weight:800;text-wrap:balance}
+h3{font-size:17px;margin:0 0 6px;font-weight:800}
+p{margin:0 0 12px;max-width:68ch}
+.mut{color:var(--mut)}.sm{font-size:14px}
+.hero{background:var(--hero);color:#f4f2ff}
+.hero .mut{color:#b9b6d8}
+.lede{font-size:18px;max-width:70ch}
+.route{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin:28px 0 14px;position:relative}
+.route:before{content:"";position:absolute;left:8%;right:8%;top:46px;height:3px;background:linear-gradient(90deg,#6c3bff,#ff7a59,#2fae7a);border-radius:3px}
+.tok{position:absolute;top:40px;left:8%;width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(255,255,255,.18);animation:go 7s ease-in-out infinite}
+@keyframes go{0%{left:8%}100%{left:91%}}
+@media(prefers-reduced-motion:reduce){.tok{animation:none;left:50%}}
+.st{position:relative;text-align:center}
+.st svg{width:92px;height:92px;display:block;margin:0 auto 8px}
+.st b{display:block;font-size:15px}.st span{font-size:13px;color:#b9b6d8;display:block;line-height:1.4}
+.cefr{margin-left:60%;border:1px dashed #6f6aa8;border-radius:12px;padding:8px 12px;font-size:13px;color:#d9d6f5}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:10px;margin-top:22px}
+.fg{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:12px}
+.fg strong{font-size:26px;display:block;line-height:1.1}.fg em{font-style:normal;font-size:13px;color:#b9b6d8}
+.fg.bad strong{color:#ff9a80}.fg.ok strong{color:#6fe0b0}
+nav.toc{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:4px;overflow-x:auto;padding:8px max(5vw,16px)}
+nav.toc a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;font-weight:700;padding:8px 12px;border-radius:999px}
+nav.toc a:hover{background:var(--soft)}
+.two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px}
+.app{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:0 1px 0 var(--line)}
+.bar{display:flex;gap:6px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--soft);font-size:13px;font-weight:700}
+.bar i{font-style:normal;padding:6px 10px;border-radius:999px;color:var(--mut)}.bar i.on{background:var(--card);color:var(--pur);box-shadow:0 0 0 1px var(--line)}
+.cols{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1.3fr)}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+.cols>div{padding:14px;border-right:1px solid var(--line)}.cols>div:last-child{border:0}
+.tree div{padding:5px 8px;border-radius:8px;font-size:14px}.tree .sk{font-weight:800;margin-top:6px}.tree .on{background:color-mix(in srgb,var(--pur) 12%,transparent);color:var(--pur);font-weight:700}
+.li{display:flex;justify-content:space-between;gap:8px;padding:8px;border-radius:10px;font-size:14px}.li.on{background:var(--soft);font-weight:700}
+.pill{display:inline-block;font-size:12px;font-weight:800;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.pub{background:color-mix(in srgb,var(--grn) 16%,transparent);color:var(--grn)}.rev{background:color-mix(in srgb,var(--pur) 14%,transparent);color:var(--pur)}.dr{background:var(--soft);color:var(--mut)}
+.kv{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:6px 12px;font-size:14px;margin:10px 0}.kv dt{color:var(--mut)}.kv dd{margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{font-size:13px;font-weight:700;padding:5px 10px;border-radius:999px;border:1px solid var(--line)}
+.chip.p{border-color:var(--pur);color:var(--pur)}
+.life{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:13px;margin-top:8px}.life span{padding:4px 9px;border-radius:8px;background:var(--soft)}.life .now{background:var(--grn);color:#fff}
+.field{display:grid;gap:4px;font-size:13px;font-weight:700;color:var(--mut)}
+.sel{border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:15px;color:var(--ink);font-weight:600;background:var(--card);display:flex;justify-content:space-between;gap:8px}
+.sel.sug{border-color:var(--pur);box-shadow:0 0 0 3px color-mix(in srgb,var(--pur) 14%,transparent)}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}@media(max-width:600px){.grid3{grid-template-columns:minmax(0,1fr)}}
+.outc{background:var(--soft);border-radius:12px;padding:12px;font-size:15px;margin-top:12px}
+table{border-collapse:collapse;width:100%;font-size:14px}th{text-align:left;font-size:13px;color:var(--mut);font-weight:700;padding:8px 6px;border-bottom:1px solid var(--line)}td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.sim{display:grid;gap:8px}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.it small{display:block;color:var(--mut);font-size:13px}
+.tg{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.tg button{font:inherit;font-size:14px;font-weight:800;border:0;background:none;color:var(--mut);padding:0 14px;min-height:44px;cursor:pointer}
+.tg button.on.y{background:var(--grn);color:#fff}.tg button.on.x{background:var(--cor);color:#fff}
+button:focus-visible{outline:3px solid var(--pur);outline-offset:2px}
+.sw{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px;margin:6px 0 12px;cursor:pointer}
+.sw input{width:22px;height:22px;accent-color:var(--pur)}
+.up{color:var(--grn);font-weight:800}.dn{color:var(--cor);font-weight:800}
+.prof{background:var(--bg);border:1px solid var(--line);border-radius:22px;padding:14px}
+.top3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}@media(max-width:640px){.top3{grid-template-columns:minmax(0,1fr)}}
+.lc{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
+.lab{font-size:13px;font-weight:800;color:var(--pur)}
+.big{font-size:clamp(28px,4vw,36px);font-weight:800;line-height:1}
+.ring{display:flex;gap:12px;align-items:center}.ring svg{width:84px;height:84px;flex:none}
+.sks{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:10px;margin-top:10px}
+.skb{font:inherit;color:inherit;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;cursor:pointer}
+.skb.on{border-color:var(--pur);box-shadow:inset 0 0 0 1px var(--pur)}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.mtr{height:8px;border-radius:8px;background:var(--soft);margin-top:8px;overflow:hidden}.mtr>i{display:block;height:100%;border-radius:8px}
+.cov{height:4px;border-radius:4px;background:var(--soft);margin-top:4px;overflow:hidden}.cov>i{display:block;height:100%;background:var(--mut);opacity:.55}
+.tl{display:grid;gap:6px;margin-top:10px}
+.tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;background:var(--soft);border-radius:12px;padding:10px}
+.ac{display:flex;flex-wrap:wrap;gap:6px;grid-column:1/-1}
+.ab{font-size:13px;font-weight:700;padding:4px 9px;border-radius:9px;background:var(--card);border:1px solid var(--line);white-space:nowrap}
+.dots{letter-spacing:1px}
+.mst{color:var(--grn);font-weight:800}
+.formula{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--soft);border-radius:10px;padding:10px 12px;overflow-x:auto;white-space:pre}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(20em,1fr));gap:14px}
+.chk{display:flex;gap:8px;align-items:baseline;font-size:14px;padding:4px 0}.chk b{flex:none}
+.steps{display:grid;gap:10px;counter-reset:s}
+.step{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:start;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.step:before{counter-increment:s;content:counter(s);width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--soft);font-weight:800}
+.step.now:before{background:var(--pur);color:#fff}
+.sample{font-size:13px;color:var(--mut);margin-top:8px}
+@media(max-width:760px){.route{grid-template-columns:minmax(0,1fr)}.route:before,.tok{display:none}.st{display:grid;grid-template-columns:64px minmax(0,1fr);text-align:left;gap:12px;align-items:center}.st svg{width:64px;height:64px;margin:0}.cefr{margin-left:0}.step{grid-template-columns:auto minmax(0,1fr)}.step .pill{grid-column:2}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mut);font-weight:700;text-align:left}}
+</style>
+</head>
+<body>
+<header class="hero band"><div class="wrap">
+<h1>The BrenUp Language Profile, finished</h1>
+<p class="lede">Every scored question in a lesson or quiz is linked to one <b>language target</b> and one <b>action</b> (Identify, Distinguish, Produce…). Each learner answer becomes evidence for that target-and-action pair. Those results add up into categories, then six skills, then the learner's progress through their CEFR level. Every percentage says what it was divided by.</p>
+<div class="route" aria-label="The five stations of the language profile">
+<div class="tok" aria-hidden="true"></div>
+<div class="st"><svg viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="44" fill="#3b3a66"/><rect x="24" y="22" width="44" height="50" rx="6" fill="#6c3bff"/><rect x="30" y="30" width="26" height="5" rx="2" fill="#fff"/><rect x="30" y="40" width="32" height="4" rx="2" fill="#cfc4ff"/><rect x="30" y="49" width="20" height="4" rx="2" fill="#cfc4ff"/><rect x="30" y="58" width="28" height="4" rx="2" fill="#cfc4ff"/></svg><div><b>1. Admin builds the catalog</b><span>skills, categories, targets, actions, level sets</span></div></div>
+<div class="st"><svg viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="44" fill="#3b3a66"/><rect x="18" y="26" width="56" height="40" rx="6" fill="#fff"/><rect x="24" y="33" width="22" height="26" rx="4" fill="#ffd8cc"/><path d="M52 36h16M52 44h12M52 52h16" stroke="#6c3bff" stroke-width="4" stroke-linecap="round"/><circle cx="66" cy="64" r="10" fill="#ff7a59"/><path d="M61 64l4 4 6-7" stroke="#fff" stroke-width="3" fill="none"/></svg><div><b>2. Creator maps each item</b><span>target + action on every scored question</span></div></div>
+<div class="st"><svg viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="44" fill="#3b3a66"/><circle cx="46" cy="36" r="13" fill="#f2b705"/><path d="M22 74c3-14 13-21 24-21s21 7 24 21z" fill="#f2b705"/><path d="M62 24c5 4 5 12 0 16M68 18c9 8 9 20 0 28" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/></svg><div><b>3. Learner responds</b><span>taps, types, speaks, writes</span></div></div>
+<div class="st"><svg viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="44" fill="#3b3a66"/><rect x="22" y="20" width="48" height="54" rx="6" fill="#fff"/><rect x="28" y="28" width="36" height="8" rx="3" fill="#2fae7a"/><rect x="28" y="42" width="24" height="5" rx="2" fill="#c9c6e0"/><rect x="28" y="52" width="30" height="5" rx="2" fill="#c9c6e0"/><circle cx="62" cy="62" r="9" fill="#2fae7a"/><text x="62" y="66" font-size="10" text-anchor="middle" fill="#fff" font-weight="800">1/1</text></svg><div><b>4. Evidence is scored</b><span>finalized, traceable, per target-action</span></div></div>
+<div class="st"><svg viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="44" fill="#3b3a66"/><rect x="22" y="56" width="9" height="16" rx="2" fill="#ff7a59"/><rect x="35" y="44" width="9" height="28" rx="2" fill="#f2b705"/><rect x="48" y="34" width="9" height="38" rx="2" fill="#6c3bff"/><rect x="61" y="24" width="9" height="48" rx="2" fill="#2fae7a"/></svg><div><b>5. Profile and level</b><span>six skills, mastery, B1 progress</span></div></div>
+</div>
+<div class="cefr">The CEFR layer sits across stations 4 and 5: the placement test sets the starting level, a versioned level set (such as B1, version 1) is the denominator for progress, and promotion is a reviewed step.</div>
+<div class="figs" aria-label="Live database status on 5 December 2026">
+<div class="fg ok"><strong>6</strong><em>skills ready</em></div>
+<div class="fg ok"><strong>20</strong><em>actions seeded</em></div>
+<div class="fg bad"><strong>0</strong><em>targets / categories</em></div>
+<div class="fg bad"><strong>0 of 4,529</strong><em>items mapped</em></div>
+<div class="fg"><strong>4</strong><em>finalized evidence records</em></div>
+<div class="fg"><strong>14</strong><em>placement test results</em></div>
+</div>
+<p class="sm mut" style="margin-top:10px">Figures read from the live database on 5 December 2026. The old imported catalog was cleared on purpose so the catalog can be rebuilt from scratch. So the structure exists, but there's nothing to score against yet.</p>
+</div></header>
+
+<nav class="toc" aria-label="Sections"><a href="#admin">1 · Admin catalog</a><a href="#creator">2 · Creator mapping</a><a href="#runtime">3 · Live simulation</a><a href="#profile">4 · Learner profile</a><a href="#course">5 · Course &amp; level</a><a href="#math">6 · The rules</a><a href="#plan">7 · Build order</a></nav>
+
+<section class="band" id="admin"><div class="wrap two">
+<div>
+<h2>1. The admin decides what can be measured</h2>
+<p>The OBE page turns from a create-only form into the place where the catalog is looked after. A <b>target</b> names a language object with no verb in it, like <i>Voiceless dental fricative /θ/</i>. The <b>actions</b> allowed on it are listed beside it. A target only counts toward learners' results once it is published.</p>
+<div class="app" aria-label="Mock: OBE admin catalog">
+<div class="bar"><i class="on">Catalog</i><i>Actions · 20</i><i>Mapping health</i><i>Level sets</i><i>Review queue · 12</i></div>
+<div class="cols">
+<div class="tree"><div class="sk">Pronunciation</div><div class="on">Consonants · 24</div><div>Vowels · 20</div><div>Word stress · 6</div><div>Intonation · 8</div><div>Connected speech · 7</div><div class="sk">Grammar</div><div>Tense &amp; aspect · 14</div><div>Clauses · 11</div><div class="sk">Listening</div><div class="sk">Speaking</div><div class="sk">Reading</div><div class="sk">Writing</div></div>
+<div><div class="li on"><span>/θ/ voiceless “th”</span><span class="pill pub">Published</span></div><div class="li"><span>/ð/ voiced “th”</span><span class="pill pub">Published</span></div><div class="li"><span>/v/ labiodental</span><span class="pill pub">Published</span></div><div class="li"><span>/ʒ/ as in “measure”</span><span class="pill rev">Reviewed</span></div><div class="li"><span>Rhotic /r/</span><span class="pill dr">Draft</span></div></div>
+<div><h3>Voiceless dental fricative /θ/</h3><p class="sm mut">The sound at the start of “think” and the end of “bath”.</p>
+<dl class="kv"><dt>Category</dt><dd>Pronunciation › Consonants</dd><dt>Allowed actions</dt><dd><div class="chips"><span class="chip p">Identify</span><span class="chip p">Distinguish</span><span class="chip p">Produce</span><span class="chip">Transfer</span></div></dd><dt>Scope options</dt><dd>word-initial · word-final · in clusters (“three”)</dd><dt>CEFR</dt><dd>A2 core (introduced) · B1 consolidation</dd><dt>Used by</dt><dd>38 items · 6 lessons · 2 quizzes</dd></dl>
+<div class="life"><span>Draft</span>→<span>Reviewed</span>→<span class="now">Published</span>→<span>Archive</span></div></div>
+</div></div>
+<p class="sample">Catalog contents are an example, taken from the pronunciation catalog draft.</p>
+</div>
+<div class="card">
+<h3>What the admin page does when it's finished</h3>
+<div class="chk"><b>✓</b><span><b>Catalog:</b> the six skills, the categories under each, and the targets in each category. Each target has a lifecycle (draft, reviewed, published, archived), its allowed actions and its scope options. Archiving a target keeps its history; nothing is deleted.</span></div>
+<div class="chk"><b>✓</b><span><b>Actions:</b> the 20 seeded actions (Identify, Distinguish, Produce, Form, Use, Correct, Infer, Interact, Organize…), each with its evidence mode and the skills it may be used under.</span></div>
+<div class="chk"><b>✓</b><span><b>Mapping health:</b> how many of the 4,529 items are mapped, broken down by course and lesson. Ambiguous items go to “deferred” instead of being guessed.</span></div>
+<div class="chk"><b>✓</b><span><b>Level sets:</b> “B1, version 1” is a frozen list of target-action units. Learners' progress is divided by this list, so it can't change underneath them.</span></div>
+<div class="chk"><b>✓</b><span><b>Review queue:</b> learner evidence that has no valid mapping. It is kept but doesn't count toward any score until someone maps it.</span></div>
+</div>
+</div></section>
+
+<section class="band" id="creator" style="background:var(--soft)"><div class="wrap two">
+<div>
+<h2>2. The creator says what each question measures</h2>
+<p>In the lesson builder and quiz editor, every scored item gets a mapping. The activity type <i>suggests</i> an action and the creator confirms it, because the format alone doesn't decide what is being measured. The lesson-outcome sentence is drafted from the mapping, and the creator can edit it.</p>
+<div class="app" aria-label="Mock: item mapping in the lesson builder">
+<div class="bar"><i class="on">Slide 4 · Sound discrimination</i><i>Mapping</i></div>
+<div style="padding:16px">
+<p style="font-weight:700;margin-bottom:12px">Listen. Which word do you hear? <span class="chip">ship</span> <span class="chip">sheep</span></p>
+<div class="grid3">
+<div class="field">Skill<div class="sel">Pronunciation<span>▾</span></div></div>
+<div class="field">Category<div class="sel">Vowels<span>▾</span></div></div>
+<div class="field">Learning target<div class="sel">Close front vowel /iː/<span>▾</span></div></div>
+<div class="field">Scope (optional)<div class="sel">contrast with /ɪ/<span>▾</span></div></div>
+<div class="field">Action<div class="sel sug">Distinguish<span class="pill rev">suggested</span></div></div>
+<div class="field">Evidence mode<div class="sel">Discrimination · 1 pt<span>▾</span></div></div>
+</div>
+<div class="outc"><b>Lesson outcome</b> · The learner will <u>distinguish</u> <u>/iː/</u> from /ɪ/ in minimal pairs such as ship and sheep.</div>
+<div class="chips" style="margin-top:12px"><span class="chip">Save as draft</span><span class="chip p">Publish mapping</span></div>
+</div></div>
+<div class="app" style="margin-top:14px" aria-label="Mock: rubric mapping for writing">
+<div class="bar"><i class="on">Essay writing · rubric</i></div>
+<div class="scroll" style="padding:8px 14px"><table class="stack"><thead><tr><th>Rubric dimension</th><th>Maps to target</th><th>Action</th><th class="n">Points</th></tr></thead><tbody>
+<tr><td data-l="Dimension">Task: informal email</td><td data-l="Target">Writing › Genre › Informal email</td><td data-l="Action">Produce</td><td class="n" data-l="Points">4</td></tr>
+<tr><td data-l="Dimension">Organization</td><td data-l="Target">Writing › Organization › Paragraph structure</td><td data-l="Action">Organize</td><td class="n" data-l="Points">4</td></tr>
+<tr><td data-l="Dimension">Accuracy</td><td data-l="Target">Writing › Accuracy › Sentence punctuation</td><td data-l="Action">Use</td><td class="n" data-l="Points">4</td></tr>
+</tbody></table><p class="sm mut">One essay produces three pieces of evidence, one per rubric line. A 12-point total is never treated as a single grade.</p></div></div>
+</div>
+<div class="card">
+<h3>Suggested defaults for the activities that already exist</h3>
+<p class="sm mut">Counts are lesson activities and quiz questions in today's content library. A suggestion pre-fills the action; the creator always confirms it.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Activity types</th><th class="n">Items</th><th>Suggested action</th></tr></thead><tbody id="defs"></tbody></table></div>
+</div>
+</div></section>
+
+<section class="band" id="runtime"><div class="wrap">
+<h2>3. Watch one lesson change the profile</h2>
+<p>A sample learner, Mina, is at B1 and already has some evidence. She finishes the lesson “Th and long vowels”. Switch any answer between right and wrong, and every number below this point recalculates: the target-action scores, the categories, the skills, the course view and her B1 progress.</p>
+<label class="sw"><input type="checkbox" id="inc" checked> Include this lesson's evidence</label>
+<div class="two">
+<div class="sim" id="items"></div>
+<div class="card"><h3>What the lesson did to her units</h3><div class="scroll"><table class="stack"><thead><tr><th>Target · action</th><th class="n">Evidence</th><th class="n">Before</th><th class="n">After</th></tr></thead><tbody id="delta"></tbody></table></div>
+<p class="sm mut" style="margin-top:10px">Each answer becomes evidence only after it is graded and finalized. Points per item = earned ÷ available. Speech scores (0.86 or 0.42) come from the pronunciation scorer.</p></div>
+</div>
+<p class="sample">Mina, her earlier evidence and the B1 set of 32 units are sample data built to show the mechanism.</p>
+</div></section>
+
+<section class="band" id="profile" style="background:var(--soft)"><div class="wrap two">
+<div>
+<h2>4. What the learner sees</h2>
+<p>The overview answers three questions: how strong am I, how much of my level have I shown, and what should I work on next. Pick a skill to open its categories. Inside, each target shows one score per action, because recognising /θ/ and saying /θ/ are different abilities.</p>
+<div class="prof" aria-label="Mock: learner language profile">
+<div class="top3" id="top3"></div>
+<div class="sks" id="sks"></div>
+<div class="lc" style="margin-top:10px"><div class="row"><h3 id="dtitle">Pronunciation</h3><span class="sm mut" id="dmeta"></span></div><div id="cats" class="sks" style="margin-top:4px"></div><div class="tl" id="units"></div>
+<p class="sm mut" style="margin-top:10px">Trend: “No trend yet.” A trend line appears only after two months of dated evidence.</p></div>
+</div>
+</div>
+<div class="card">
+<h3>How to read each number</h3>
+<div class="chk"><b>87</b><span><b>Score</b> (large number): how accurate recent work on that unit has been. The newest evidence counts most.</span></div>
+<div class="chk"><b>▬</b><span><b>Coverage</b> (thin grey bar): how many of the units in her B1 set she has shown at least once. This is a separate number from the score.</span></div>
+<div class="chk"><b>●●○</b><span><b>Depth:</b> how many pieces of evidence a score rests on. One or two is an early signal; three or more makes the score established.</span></div>
+<div class="chk"><b>✓</b><span><b>Mastered:</b> a score of 80 or more, resting on 3 or more pieces of evidence.</span></div>
+<div class="chk"><b>—</b><span><b>Not yet:</b> no evidence for this unit. It shows as a dash, never as 0%.</span></div>
+<p class="sm mut" style="margin-top:8px">Bands: Building under 45 · Developing 45–69 · Secure 70–84 · Strong 85 and above. These are the bands the profile already uses.</p>
+<p class="sm mut">Raw answers stay in the data layer. The learner sees units, not thousands of question cards.</p>
+</div>
+</div></section>
+
+<section class="band" id="course"><div class="wrap two">
+<div>
+<h2>5. Course view and level progress</h2>
+<p>Four different questions get four labelled numbers, so a course score can't be mistaken for level progress.</p>
+<div class="card"><h3>Clear Pronunciation B1 <span class="sm mut">(sample course)</span></h3><div id="coursem"></div></div>
+</div>
+<div>
+<div class="card"><h3>Level history and promotion</h3><div class="ring" id="lvl"></div><div id="promo" style="margin-top:10px"></div>
+<div class="life" style="margin-top:12px"><span>A2 · placement test, Sep</span>→<span class="now">B1 · version 1, current</span>→<span>B2 · after review</span></div>
+<p class="sm mut" style="margin-top:10px">When promotion happens, the B1 result is saved as a snapshot, together with the set version it used. The learner then starts at 0% of B2, and the B1 snapshot never changes.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="math" style="background:var(--soft)"><div class="wrap">
+<h2>6. The rules behind every number</h2>
+<p>These are what I'm locking in to finish the build. Each one follows the master map, and points where I chose between options are marked “decision”.</p>
+<div class="rules">
+<div class="card"><h3>Evidence</h3><div class="formula">item ratio = earned ÷ available
+counts only if: attempt FINALIZED,
+  grading FINALIZED, item mapped to a
+  published target-action, not voided</div><p class="sm mut" style="margin-top:8px">Unmapped evidence is kept in the review queue and never deleted.</p></div>
+<div class="card"><h3>Target-action score</h3><div class="formula">last 5 ratios, newest first
+weights 1 · .75 · .56 · .42 · .32
+score = Σ(ratio×w) ÷ Σw × 100</div><p class="sm mut" style="margin-top:8px"><b>Decision:</b> this keeps the recency weighting the current code already uses, so improvement shows. The old depth penalty is removed from the score and shown separately as depth.</p></div>
+<div class="card"><h3>Mastery</h3><div class="formula">mastered = score ≥ 80
+       AND evidence ≥ 3</div><p class="sm mut" style="margin-top:8px"><b>Decision:</b> the threshold is a catalog setting, so it can change later.</p></div>
+<div class="card"><h3>Category and skill</h3><div class="formula">category = mean of its measured units
+skill    = mean of its measured categories
+overall  = mean of measured skills
+coverage = measured units ÷ units in set</div><p class="sm mut" style="margin-top:8px"><b>Decision:</b> each category counts equally, so the 24 consonants can't drown out the 6 stress targets. Answering more questions never adds weight.</p></div>
+<div class="card"><h3>Course metrics</h3><div class="formula">course coverage = course units ÷ level-set units
+attempt coverage = attempted ÷ course units
+performance = earned ÷ available (course)</div></div>
+<div class="card"><h3>Level progress and promotion</h3><div class="formula">B1 progress = mastered ÷ all B1 units
+eligible = progress ≥ 70%
+  AND every skill coverage ≥ 50%
+  AND every skill score ≥ 70</div><p class="sm mut" style="margin-top:8px">Being eligible opens a review. It never promotes the learner automatically.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="plan"><div class="wrap two">
+<div>
+<h2>7. Build order from here</h2>
+<p>The structure is already in the database. What's missing is the content of the catalog and the connections between the pieces. Each step ships on its own and keeps today's learner flows working.</p>
+<div class="steps">
+<div class="step now"><div><h3>Foundation</h3><p class="sm mut">Regenerate the database types and remove the <code>as any</code> casts. Freeze writes to the old mapping tables. Commit the uncommitted week of work in separate pieces.</p></div><span class="pill rev">next</span></div>
+<div class="step"><div><h3>Pronunciation pilot catalog</h3><p class="sm mut">Seed its categories and about 70 targets from the catalog draft, each with allowed actions and an A1–C2 introduction level, as drafts for you to publish.</p></div><span class="pill dr">catalog</span></div>
+<div class="step"><div><h3>Admin catalog manager</h3><p class="sm mut">The Catalog, Actions, Mapping health and Review queue tabs, with publish, archive and restore.</p></div><span class="pill dr">admin</span></div>
+<div class="step"><div><h3>Creator mapping</h3><p class="sm mut">The target + action picker with activity-type suggestions, mapping a whole lesson or quiz at once, rubric-line mapping, and the drafted outcome sentence.</p></div><span class="pill dr">creator</span></div>
+<div class="step"><div><h3>Evidence check</h3><p class="sm mut">Confirm that every scored activity type, including speech-scored and AI-graded ones, finalizes into evidence. Today there are only 4 finalized records.</p></div><span class="pill dr">runtime</span></div>
+<div class="step"><div><h3>Profile calculation v2</h3><p class="sm mut">Score by target-action unit, apply the rules above, and back it with unit tests.</p></div><span class="pill dr">engine</span></div>
+<div class="step"><div><h3>Learner profile redesign</h3><p class="sm mut">The overview, skill drill-down, course view and level card shown above.</p></div><span class="pill dr">learner</span></div>
+<div class="step"><div><h3>The other five skills</h3><p class="sm mut">Grammar, Listening, Speaking, Reading and Writing catalogs, then mapping the priority courses.</p></div><span class="pill dr">catalog</span></div>
+<div class="step"><div><h3>CEFR layer</h3><p class="sm mut">Versioned level sets, the placement test setting the starting level, the progress ring, promotion review and level history.</p></div><span class="pill dr">cefr</span></div>
+</div>
+</div>
+<div class="card">
+<h3>Five calls that are yours to make</h3>
+<div class="chk"><b>1</b><span><b>Mastery bar:</b> a score of 80 or more on 3 or more pieces of evidence? Or should it also need two different activities?</span></div>
+<div class="chk"><b>2</b><span><b>Skill rollup:</b> every category counts equally (my recommendation), or every unit counts equally?</span></div>
+<div class="chk"><b>3</b><span><b>Promotion:</b> once eligible, does the learner accept the new level themselves, or does a teacher or admin approve it?</span></div>
+<div class="chk"><b>4</b><span><b>Reference accent:</b> British core of 44 sounds, with American sounds as scope variants?</span></div>
+<div class="chk"><b>5</b><span><b>Placement:</b> does the level test set a learner's starting CEFR level automatically?</span></div>
+<p class="sm mut" style="margin-top:10px">Source documents: docs/language-profile/language-profile-master-map.md (the authority) and canonical-obe-cefr-implementation-plan.md.</p>
+</div>
+</div></section>
+
+<script>
+{
+const W5=[1,.75,.56,.42,.32];
+const SK={PRON:"Pronunciation",GRAM:"Grammar",LIST:"Listening",SPEAK:"Speaking",READ:"Reading",WRIT:"Writing"};
+const U=[
+["p1","PRON","Consonants","/θ/ voiceless “th”","Identify",[1,1,0,1]],
+["p2","PRON","Consonants","/θ/ voiceless “th”","Produce",[.55,.6]],
+["p3","PRON","Consonants","/v/ vs /w/","Distinguish",[1,0,1]],
+["p4","PRON","Vowels","Close front vowel /iː/","Distinguish",[1,1,0]],
+["p5","PRON","Vowels","Schwa /ə/","Identify",[]],
+["p6","PRON","Word stress","Two-syllable nouns","Identify",[1,1,1,1]],
+["p7","PRON","Word stress","Words of three or more syllables","Produce",[]],
+["p8","PRON","Connected speech","Weak forms","Produce",[.5]],
+["p9","PRON","Connected speech","Consonant–vowel linking","Recognize",[]],
+["g1","GRAM","Tense & aspect","Past simple vs present perfect","Distinguish",[1,0,1,1,1]],
+["g2","GRAM","Tense & aspect","Past simple","Form",[1,1,1]],
+["g3","GRAM","Tense & aspect","Present perfect","Form",[1,0,0]],
+["g4","GRAM","Clauses","Defining relative clauses","Use",[.5,1]],
+["g5","GRAM","Clauses","First conditional","Form",[1,1,1,1]],
+["g6","GRAM","Modality","Modals of obligation","Use",[]],
+["g7","GRAM","Modality","Modals of possibility","Interpret",[0]],
+["l1","LIST","Sound & word recognition","Numbers and dates","Recognize",[1,1,1]],
+["l2","LIST","Meaning","Main idea of a short talk","Interpret",[1,.5]],
+["l3","LIST","Meaning","Specific detail","Locate",[1,1,0,1]],
+["l4","LIST","Meaning","Speaker attitude","Infer",[]],
+["s1","SPEAK","Functional language","Making requests","Interact",[.75,.7]],
+["s2","SPEAK","Interaction","Turn-taking","Interact",[]],
+["s3","SPEAK","Fluency","Describing experiences","Produce",[.6]],
+["s4","SPEAK","Functional language","Giving opinions","Use",[]],
+["r1","READ","Meaning","Main idea","Interpret",[1,1,1,.5]],
+["r2","READ","Meaning","Specific detail","Locate",[1,1,1]],
+["r3","READ","Text organization","Reference words","Interpret",[0,1]],
+["r4","READ","Critical reading","Writer's purpose","Infer",[]],
+["w1","WRIT","Accuracy","Sentence punctuation","Use",[.66,.8]],
+["w2","WRIT","Organization","Paragraph structure","Organize",[.5]],
+["w3","WRIT","Genre","Informal email","Produce",[.7]],
+["w4","WRIT","Accuracy","Spelling of regular forms","Form",[]]
+].map(([id,sk,cat,t,a,h])=>({id,sk,cat,t,a,h}));
+const IT=[
+{q:"Which word starts with /θ/? think · sink · fink",ty:"Multiple choice",u:"p1",hi:1,lo:0,ok:true},
+{q:"Listen: ship or sheep?",ty:"Sound discrimination",u:"p4",hi:1,lo:0,ok:true},
+{q:"Say aloud: “three thin thieves”",ty:"Pronunciation · speech score",u:"p2",hi:.86,lo:.42,ok:true},
+{q:"Listen: leave or live?",ty:"Sound discrimination",u:"p4",hi:1,lo:0,ok:false},
+{q:"Tap the stressed syllable: hotel",ty:"Stress picker",u:"p6",hi:1,lo:0,ok:true},
+{q:"Read aloud: “What do you want to do?”",ty:"Read aloud · speech score",u:"p8",hi:.86,lo:.42,ok:true}
+];
+const COURSE=["p1","p2","p3","p4","p5","p6","p8"];
+const DEF=[["Multiple choice, multiple select",2924,"Identify · Recognize · Interpret"],["True / false",2528,"Recognize · Interpret"],["Fill, gap fill, sentence completion",2282,"Form · Use"],["Matching, drag-drop, categorizing",1526,"Identify · Organize"],["Pronunciation, read aloud, shadowing, tongue twister",360,"Produce (speech score)"],["Short answer, open ended",255,"Use · Interpret"],["Oral response, AI role-play, AI interview",146,"Interact · Produce (rubric)"],["Reordering, sentence combining",117,"Form · Organize"],["Error correction",89,"Correct"],["Sound discrimination, stress picker, accent, IPA",73,"Distinguish · Identify"],["Inference, summarizing, paraphrase",69,"Infer · Summarize · Transform"],["Essay, dialogue, email, creative writing",52,"Produce · Organize · Use (rubric lines)"],["Dictation, listen and select, note-taking",19,"Recognize · Locate"],["Self-assessment, flash card, farewell",9,"Not evidence: excluded"]];
+let incl=true,sel="PRON";
+const avg=a=>a.reduce((s,x)=>s+x,0)/a.length;
+const r0=v=>v==null?"—":Math.round(v);
+const pc=v=>Math.round(v*100)+"%";
+const score=h=>{if(!h.length)return null;const r=h.slice(0,5);let a=0,b=0;r.forEach((x,i)=>{a+=x*W5[i];b+=W5[i]});return a/b*100};
+const band=v=>v==null?"Not yet":v>=85?"Strong":v>=70?"Secure":v>=45?"Developing":"Building";
+const col=v=>v==null?"var(--line)":v>=85?"var(--grn)":v>=70?"var(--pur)":v>=45?"var(--amb)":"var(--cor)";
+const dots=n=>"●".repeat(Math.min(n,3))+"○".repeat(Math.max(0,3-n));
+function compute(on){
+ const us=U.map(u=>{const add=on?IT.filter(i=>i.u===u.id).map(i=>i.ok?i.hi:i.lo).reverse():[];const h=[...add,...u.h];const S=score(h);return {...u,h,S,n:h.length,m:S!=null&&S>=80&&h.length>=3}});
+ const skills=Object.keys(SK).map(k=>{const su=us.filter(u=>u.sk===k);const cats=[...new Set(su.map(u=>u.cat))].map(c=>{const cu=su.filter(u=>u.cat===c);const me=cu.filter(u=>u.S!=null);return {c,cu,S:me.length?avg(me.map(u=>u.S)):null,meas:me.length}});const mc=cats.filter(c=>c.S!=null);const me=su.filter(u=>u.S!=null);return {k,name:SK[k],cats,su,S:mc.length?avg(mc.map(c=>c.S)):null,meas:me.length,total:su.length,mast:su.filter(u=>u.m).length,ev:su.reduce((s,u)=>s+u.n,0)}});
+ const ms=skills.filter(s=>s.S!=null);
+ return {us,skills,overall:ms.length?avg(ms.map(s=>s.S)):null,mast:us.filter(u=>u.m).length,meas:us.filter(u=>u.S!=null).length,total:us.length,ev:us.reduce((s,u)=>s+u.n,0)};
+}
+function meter(v){return `<div class="mtr"><i style="width:${v==null?0:Math.max(3,v)}%;background:${col(v)}"></i></div>`}
+function render(){
+ const B=compute(false),A=compute(incl);
+ document.getElementById("defs").innerHTML=DEF.map(d=>`<tr><td data-l="Types">${d[0]}</td><td class="n" data-l="Items">${d[1].toLocaleString("en-US")}</td><td data-l="Action">${d[2]}</td></tr>`).join("");
+ document.getElementById("items").innerHTML=IT.map((it,i)=>{const u=U.find(x=>x.id===it.u);return `<div class="it"><div><b>${it.q}</b><small>${it.ty} → ${u.t} · ${u.a} · ratio ${incl?(it.ok?it.hi:it.lo):"—"}</small></div><div class="tg" role="group" aria-label="Answer ${i+1}"><button class="${it.ok?"on y":""}" data-i="${i}" data-v="1" aria-pressed="${it.ok}">Right</button><button class="${it.ok?"":"on x"}" data-i="${i}" data-v="0" aria-pressed="${!it.ok}">Wrong</button></div></div>`}).join("");
+ const ids=[...new Set(IT.map(i=>i.u))];
+ document.getElementById("delta").innerHTML=ids.map(id=>{const b=B.us.find(u=>u.id===id),a=A.us.find(u=>u.id===id);const d=a.S!=null&&b.S!=null?a.S-b.S:0;return `<tr><td data-l="Unit">${a.t} · ${a.a}${a.m?' <span class="mst">✓</span>':""}</td><td class="n" data-l="Evidence">${b.n} → ${a.n}</td><td class="n" data-l="Before">${r0(b.S)}</td><td class="n" data-l="After"><span class="${d>0.5?"up":d<-0.5?"dn":""}">${r0(a.S)}</span></td></tr>`}).join("")+`<tr><td data-l="Unit"><b>B1 progress (mastered ÷ 32)</b></td><td class="n" data-l="Evidence">${B.ev} → ${A.ev}</td><td class="n" data-l="Before">${pc(B.mast/B.total)}</td><td class="n" data-l="After"><b>${pc(A.mast/A.total)}</b></td></tr>`;
+ const meas=A.skills.filter(s=>s.S!=null);const best=meas.reduce((x,s)=>!x||s.S>x.S?s:x,null);const focus=meas.reduce((x,s)=>!x||s.S<x.S?s:x,null);
+ const lp=A.mast/A.total,circ=2*Math.PI*34;
+ document.getElementById("top3").innerHTML=`<div class="lc"><div class="lab">Overall</div><div class="row"><span class="big">${r0(A.overall)}</span><span class="pill" style="background:${col(A.overall)};color:#fff">${band(A.overall)}</span></div><p class="sm mut" style="margin:6px 0 0">${meas.length} of 6 skills measured · ${A.ev} evidence</p>${meter(A.overall)}</div><div class="lc"><div class="lab">B1 progress</div><div class="ring"><svg viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="34" fill="none" stroke="var(--soft)" stroke-width="10"/><circle cx="42" cy="42" r="34" fill="none" stroke="var(--pur)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${circ*lp} ${circ}" transform="rotate(-90 42 42)"/></svg><div><span class="big">${pc(lp)}</span><p class="sm mut" style="margin:4px 0 0">${A.mast} of ${A.total} units mastered · ${A.meas} shown</p></div></div></div><div class="lc"><div class="lab">Next focus</div><div class="row"><b>${focus?focus.name:"—"}</b><span class="big" style="color:var(--cor)">${r0(focus&&focus.S)}</span></div><p class="sm mut" style="margin:6px 0 0">Strongest: ${best?best.name+" "+r0(best.S):"—"}</p>${meter(focus&&focus.S)}</div>`;
+ document.getElementById("sks").innerHTML=A.skills.map(s=>`<button class="skb ${s.k===sel?"on":""}" data-k="${s.k}" aria-pressed="${s.k===sel}"><div class="row"><b>${s.name}</b><span class="big" style="font-size:24px">${r0(s.S)}</span></div><div class="row sm mut"><span>${band(s.S)}</span><span>${s.meas}/${s.total} shown · ${s.mast} mastered</span></div>${meter(s.S)}<div class="cov"><i style="width:${s.meas/s.total*100}%"></i></div></button>`).join("");
+ const S=A.skills.find(s=>s.k===sel);
+ document.getElementById("dtitle").textContent=S.name;
+ document.getElementById("dmeta").textContent=`${S.ev} evidence · coverage ${pc(S.meas/S.total)}`;
+ document.getElementById("cats").innerHTML=S.cats.map(c=>`<div class="lc" style="padding:10px"><div class="row"><b class="sm">${c.c}</b><b>${r0(c.S)}</b></div><div class="sm mut">${c.meas}/${c.cu.length} units</div>${meter(c.S)}</div>`).join("");
+ const tg=[...new Set(S.su.map(u=>u.t))];
+ document.getElementById("units").innerHTML=tg.map(t=>{const us=S.su.filter(u=>u.t===t);return `<div class="tr"><b class="sm">${t}</b><span class="sm mut">${us[0].cat}</span><div class="ac">${us.map(u=>`<span class="ab" style="border-color:${col(u.S)}">${u.a} <b>${r0(u.S)}</b> <span class="dots" style="color:${col(u.S)}">${dots(u.n)}</span>${u.m?' <span class="mst">✓</span>':""}</span>`).join("")}</div></div>`}).join("");
+ const cu=A.us.filter(u=>COURSE.includes(u.id)),pron=A.us.filter(u=>u.sk==="PRON"),att=cu.filter(u=>u.n>0);
+ const ev=cu.flatMap(u=>u.h),perf=ev.length?avg(ev):0,pm=pron.filter(u=>u.m).length;
+ const m=[["Course coverage","What the course covers",COURSE.length+" of "+pron.length+" B1 pronunciation units",COURSE.length/pron.length],["Attempt coverage","How much of the course she has tried",att.length+" of "+cu.length+" course units",att.length/cu.length],["Course performance","How well she did on what she tried",ev.reduce((s,x)=>s+x,0).toFixed(1)+" of "+ev.length+" points",perf],["B1 pronunciation progress","Mastered against the full B1 set",pm+" of "+pron.length+" units mastered",pm/pron.length]];
+ document.getElementById("coursem").innerHTML=m.map(x=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div class="row"><b>${x[0]}</b><span class="big" style="font-size:26px">${pc(x[3])}</span></div><div class="row sm mut"><span>${x[1]}</span><span>${x[2]}</span></div>${meter(x[3]*100)}</div>`).join("");
+ document.getElementById("lvl").innerHTML=`<svg viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="34" fill="none" stroke="var(--soft)" stroke-width="10"/><circle cx="42" cy="42" r="34" fill="none" stroke="var(--grn)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${circ*lp} ${circ}" transform="rotate(-90 42 42)"/></svg><div><span class="big">${pc(lp)}</span><p class="sm mut" style="margin:4px 0 0">of B1 version 1 (${A.total} units) mastered</p></div>`;
+ const c1=lp>=.7,c2=A.skills.every(s=>s.meas/s.total>=.5),c3=A.skills.every(s=>s.S!=null&&s.S>=70);
+ const ck=(ok,t)=>`<div class="chk"><b style="color:${ok?"var(--grn)":"var(--cor)"}">${ok?"✓":"✗"}</b><span>${t}</span></div>`;
+ document.getElementById("promo").innerHTML=ck(c1,`At least 70% of B1 mastered (now ${pc(lp)})`)+ck(c2,"Every skill has at least 50% coverage")+ck(c3,"Every skill scores at least 70")+`<p class="sm" style="margin-top:6px"><b>${c1&&c2&&c3?"Eligible: a promotion review opens":"Not yet eligible: she keeps building B1"}</b></p>`;
+}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.i!=null){IT[+b.dataset.i].ok=b.dataset.v==="1";render()}else if(b.dataset.k){sel=b.dataset.k;render()}});
+document.getElementById("inc").addEventListener("change",e=>{incl=e.target.checked;render()});
+render();
+}
+</script>
+</body>
+</html>
