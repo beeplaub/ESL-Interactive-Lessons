@@ -2352,6 +2352,8 @@ function GenericLessonActivityPanel({
             ? hasPendingWritingGrading
               ? "Saved. Choose how each response should be evaluated below — your result isn't final until grading is complete."
               : message ?? "Review your feedback, then continue."
+            : message
+            ? message
             : isPronunciationActivity
             ? "Record your response to continue."
             : isShadowingActivity
