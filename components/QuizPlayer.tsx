@@ -8,6 +8,7 @@ import { recordQuizAttempt } from "@/app/quizzes/actions";
 import { GuestScorePopup, type PendingAttempt } from "@/components/GuestScorePopup";
 import type { Json } from "@/types/database.types";
 import { getSpeechRecognitionConstructor, transcriptContainsTarget } from "@/lib/speechRecognition";
+import { PhonemeSoundButtons } from "@/components/PhonemeSoundButtons";
 import { asRecord, isCorrect, partialCreditStats, pronunciationTargetPoints, questionScore, questionTotal } from "@/lib/quizScoring";
 import { SoundToggle } from "@/components/gamification/SoundToggle";
 import { PracticeActivityHeading } from "@/components/PracticeActivityHeading";
@@ -2836,7 +2837,7 @@ function Pronunciation({
   disabled: boolean;
   onChange: (value: PronunciationValue) => void;
 }) {
-  const opts = asRecord(question.options) as { level?: string; title?: string; passage?: string; targets?: unknown[]; max_attempts?: number; max_recording_seconds?: number; audio_url?: string; score_mode?: string };
+  const opts = asRecord(question.options) as { level?: string; title?: string; passage?: string; targets?: unknown[]; max_attempts?: number; max_recording_seconds?: number; audio_url?: string; score_mode?: string; quota_mode?: string; activity_id?: string };
   const level = opts.level === "sentence" || opts.level === "paragraph" ? "sentence" : "word";
   const recordingLimitSeconds = level === "word" ? 5 : Math.max(5, Math.min(30, Math.round(Number(opts.max_recording_seconds ?? 30) || 30)));
   const targets: PronunciationTarget[] = Array.isArray(opts.targets)
@@ -2871,6 +2872,39 @@ function Pronunciation({
   const recordingRef = useRef(false);
   const recordingTimeoutRef = useRef<number | null>(null);
 
+  // "Until mastered" quota: the server decides; this only mirrors its answer.
+  const quotaActivityId = opts.quota_mode === "until_mastered" && !isSelfGradedTwister ? String(opts.activity_id ?? "") : "";
+  const [quotas, setQuotas] = useState<Record<string, { mastered: boolean; used: number; limit: number }>>({});
+  const quotaLeft = (key: string) => quotas[key] ? Math.max(0, quotas[key].limit - quotas[key].used) : null;
+  const isMastered = (key: string) => quotas[key]?.mastered === true;
+
+  useEffect(() => {
+    if (!quotaActivityId) return;
+    let cancelled = false;
+    void fetch(`/api/speech/pronunciation-assess?activityId=${encodeURIComponent(quotaActivityId)}`)
+      .then((response) => response.ok ? response.json() : null)
+      .then((body) => { if (!cancelled && body?.quotas) setQuotas(body.quotas); })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [quotaActivityId]);
+
+  // Words mastered earlier count as done in this attempt too.
+  useEffect(() => {
+    if (disabled) return;
+    const fresh = targets.map((target) => target.id).filter((id) => quotas[level === "word" ? id : "__passage__"]?.mastered && results[id] !== true);
+    if (!fresh.length) return;
+    const nextResults = { ...results };
+    const nextTargetScores = { ...targetScores };
+    const nextAttemptsUsed = { ...attemptsUsed };
+    fresh.forEach((id) => {
+      nextResults[id] = true;
+      nextTargetScores[id] = Math.max(90, nextTargetScores[id] ?? 0);
+      const key = level === "word" ? id : "__passage__";
+      nextAttemptsUsed[key] = Math.max(1, nextAttemptsUsed[key] ?? 0);
+    });
+    onChange({ results: nextResults, targetScores: nextTargetScores, attemptsUsed: nextAttemptsUsed, transcripts, assessments });
+  }, [quotas, disabled, value]);
+
   useEffect(() => () => {
     recordingRef.current = false;
     if (recordingTimeoutRef.current !== null) window.clearTimeout(recordingTimeoutRef.current);
@@ -2899,7 +2933,7 @@ function Pronunciation({
     setError(null);
     setMicState("idle");
     const usedSoFar = attemptsUsed[key] ?? 0;
-    if (usedSoFar >= maxAttempts) return;
+    if (quotaActivityId ? isMastered(key) || quotaLeft(key) === 0 : usedSoFar >= maxAttempts) return;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       setError("Audio recording is unavailable in this browser. Please try Chrome or Edge.");
       setMicState("error");
@@ -2957,8 +2991,13 @@ function Pronunciation({
           form.append("durationSeconds", String(durationSeconds));
           form.append("referenceText", level === "word" ? currentTargets.map((target) => target.text).join(" ") : passage);
           form.append("locale", currentTargets[0]?.accent ?? "en-US");
+          // The server looks up the text from this id; referenceText only serves creator previews.
+          if (opts.activity_id) form.append("activityId", opts.activity_id);
+          else form.append("questionId", question.id);
+          form.append("targetKey", currentKey);
           const response = await fetch("/api/speech/pronunciation-assess", { method: "POST", body: form });
-          const body = await response.json().catch(() => ({})) as { transcript?: string; error?: string; overallScore?: number; accuracyScore?: number; fluencyScore?: number; completenessScore?: number; prosodyScore?: number; words?: PronunciationAssessmentSummary["words"] };
+          const body = await response.json().catch(() => ({})) as { transcript?: string; error?: string; overallScore?: number; accuracyScore?: number; fluencyScore?: number; completenessScore?: number; prosodyScore?: number; words?: PronunciationAssessmentSummary["words"]; quota?: { mastered: boolean; used: number; limit: number } };
+          if (body.quota) setQuotas((current) => ({ ...current, [currentKey]: body.quota! }));
           if (!response.ok || typeof body.overallScore !== "number") throw new Error(body.error || (response.status === 422 ? "We could not hear clear speech. Please move closer to the microphone and try again." : "Pronunciation feedback is temporarily unavailable."));
           const transcript = String(body.transcript ?? "").trim();
           const overallScore = body.overallScore ?? 0;
@@ -3066,8 +3105,10 @@ function Pronunciation({
     const earnedPoints = targets.reduce((sum, target) => sum + pronunciationTargetPoints(value, target.id), 0);
     const currentTranscript = transcripts[currentTarget.id]?.trim();
     const isCurrentListening = activeKey === currentTarget.id && micState === "listening";
-    const isCurrentSuccessful = results[currentTarget.id] === true;
-    const hasAttemptsLeft = currentAttempts < maxAttempts;
+    const isCurrentSuccessful = results[currentTarget.id] === true || isMastered(currentTarget.id);
+    const hasAttemptsLeft = quotaActivityId ? quotaLeft(currentTarget.id) !== 0 : currentAttempts < maxAttempts;
+    const triesLeft = quotaActivityId ? quotaLeft(currentTarget.id) : maxAttempts - currentAttempts;
+    const mastered = isMastered(currentTarget.id);
     const canNavigate = micState !== "listening" && micState !== "transcribing";
     const pointLabel = (points: number) => `${points} ${points === 1 ? "point" : "points"}`;
     const phonemeTone = (score: number) => score >= 85
@@ -3097,6 +3138,7 @@ function Pronunciation({
           <div className="space-y-2">
             {currentTarget.audioUrl ? <AudioTrackPlayer key={`${currentTarget.id}-${currentTarget.audioUrl}`} variant="compact" value={[{ id: currentTarget.id, url: currentTarget.audioUrl, label: `Listen to ${currentTarget.text}` }]} className="justify-center" /> : <button type="button" disabled title="Example audio has not been added yet" aria-label={`Example audio for ${currentTarget.text} is not available yet`} className="mx-auto grid size-12 place-items-center rounded-full bg-orange-100 text-orange-700 opacity-60"><Volume2 size={21} /></button>}
             <h3 className="break-words text-4xl font-black tracking-tight sm:text-5xl" style={{ color: currentTarget.color }}>{currentTarget.text}</h3>
+            <p><span className="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-extrabold text-sky-800">{currentTarget.accent === "en-GB" ? "Say it in British English (UK)" : "Say it in American English (US)"}</span></p>
             {currentTarget.wordMetadata?.ipa || currentTarget.cefrLevel || currentTarget.wordMetadata?.syllables?.length || currentTarget.wordMetadata?.meaning ? <div className="mx-auto max-w-xl space-y-2 text-center">{currentTarget.wordMetadata?.ipa || currentTarget.cefrLevel ? <div className="flex flex-wrap items-center justify-center gap-2">{currentTarget.wordMetadata?.ipa ? <span className="rounded-full border border-violet-200 bg-violet-50 px-3 py-1 font-mono text-sm font-semibold text-violet-800">/{currentTarget.wordMetadata.ipa}/</span> : null}{currentTarget.cefrLevel ? <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-extrabold text-slate-600">{currentTarget.cefrLevel}</span> : null}</div> : null}{currentTarget.wordMetadata?.syllables?.length ? <div className="flex flex-wrap items-center justify-center gap-1 text-sm font-bold text-slate-700" aria-label="Syllables and word stress">{currentTarget.wordMetadata.syllables.map((syllable, index) => <span key={`${syllable.text}-${index}`} className={`rounded-md px-1.5 py-0.5 ${syllable.stress === "primary" ? "bg-orange-100 text-orange-800 underline decoration-2 underline-offset-2" : syllable.stress === "secondary" ? "bg-violet-50 text-violet-800" : "bg-slate-50 text-slate-600"}`}>{syllable.text}</span>)}</div> : null}{currentTarget.wordMetadata?.meaning ? <p className="text-sm text-slate-600">{currentTarget.wordMetadata.meaning}</p> : null}</div> : null}
           </div>
 
@@ -3140,13 +3182,13 @@ function Pronunciation({
           ) : micState === "transcribing" && activeKey === currentTarget.id ? (
             <p className="flex items-center gap-2 text-sm font-bold text-slate-700" role="status"><Loader2 size={16} className="animate-spin" /> Preparing your feedback…</p>
           ) : isCurrentSuccessful ? (
-            <p className="text-sm font-bold text-emerald-700">Word complete · {pointLabel(currentPoints)} earned</p>
+            <p className="text-sm font-bold text-emerald-700">{mastered ? "Mastered · No more practice needed" : `Word complete · ${pointLabel(currentPoints)} earned`}</p>
           ) : !hasAttemptsLeft ? (
-            <p className="text-sm font-semibold text-slate-600">No attempts left for this word.</p>
+            <p className="text-sm font-semibold text-slate-600">{quotaActivityId ? "Today’s checks are used. Try again tomorrow." : "No attempts left for this word."}</p>
           ) : (
             <div className="space-y-1">
               <p className="text-sm font-bold text-slate-800">Tap the microphone and say “{currentTarget.text}”</p>
-              <p className="text-xs font-medium text-slate-500">{maxAttempts - currentAttempts} {maxAttempts - currentAttempts === 1 ? "try" : "tries"} left · 5-second recording limit</p>
+              <p className="text-xs font-medium text-slate-500">{triesLeft === null ? "" : `${triesLeft} ${triesLeft === 1 ? "try" : "tries"} left${quotaActivityId ? " today" : ""} · `}5-second recording limit</p>
             </div>
           )}
 
@@ -3179,6 +3221,7 @@ function Pronunciation({
                       </div>
                       {phoneme.spoken && phoneme.spoken !== phoneme.expected ? <p className="mt-1 text-xs font-semibold">Heard as /{phoneme.spoken}/</p> : <p className="mt-1 text-xs font-medium opacity-80">Expected sound</p>}
                       <p className="mt-2 text-xs font-bold">{phoneme.score >= 85 ? "Clear" : phoneme.score >= 60 ? "Almost there" : "Needs practice"}</p>
+                      <PhonemeSoundButtons expected={phoneme.expected} spoken={phoneme.spoken} locale={currentTarget.accent} />
                     </div>
                   ))}
                 </div>
@@ -3214,14 +3257,15 @@ function Pronunciation({
       <div className="relative z-10 flex min-w-0 flex-col items-center gap-3 px-1 py-1 sm:gap-4">
         {referenceAudioUrl ? <AudioTrackPlayer variant="compact" value={[{ id: "reference", url: referenceAudioUrl, label: "Listen to example" }]} className="shrink-0" /> : null}
         <p className="w-full min-w-0 break-words text-center text-[2rem] font-black leading-[1.4] tracking-tight text-slate-900 sm:text-3xl sm:leading-[1.4]">{segments.map((segment, index) => { const target = targets.find((item) => item.text.toLowerCase() === segment.toLowerCase()); return target ? <span key={index} className="mx-0.5 inline-block align-baseline rounded-md border-b-[3px] px-1 py-0" style={{ color: target.color, borderColor: target.color, backgroundColor: "color-mix(in srgb, currentColor 10%, white)" }}>{segment}</span> : <span key={index}>{segment}</span>; })}</p>
+        <span className="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-extrabold text-sky-800">{targets[0]?.accent === "en-GB" ? "Read it in British English (UK)" : "Read it in American English (US)"}</span>
       </div>
       <div className="relative z-10 grid w-full min-w-0 justify-items-center gap-3 py-1">
-        <div className={`relative grid size-24 place-items-center rounded-full text-white shadow-xl transition ${micState === "listening" ? "bg-rose-500 ring-8 ring-rose-100" : "bg-gradient-to-br from-orange-400 to-rose-500"}`}><span className="absolute inset-2 rounded-full border border-white/30" /><button type="button" disabled={disabled || micState === "transcribing"} onClick={() => (micState === "listening" ? void finishRecording() : void recordFor(passageKey, passageTargets))} className="relative grid size-20 place-items-center rounded-full" aria-label={micState === "listening" ? "Finish recording" : "Start recording"}>{micState === "transcribing" ? <Loader2 size={30} className="animate-spin" /> : micState === "listening" ? <MicOff size={30} /> : <Mic size={30} />}</button></div>
+        <div className={`relative grid size-24 place-items-center rounded-full text-white shadow-xl transition ${micState === "listening" ? "bg-rose-500 ring-8 ring-rose-100" : "bg-gradient-to-br from-orange-400 to-rose-500"}`}><span className="absolute inset-2 rounded-full border border-white/30" /><button type="button" disabled={disabled || micState === "transcribing" || micState !== "listening" && (isMastered(passageKey) || quotaLeft(passageKey) === 0)} onClick={() => (micState === "listening" ? void finishRecording() : void recordFor(passageKey, passageTargets))} className="relative grid size-20 place-items-center rounded-full" aria-label={micState === "listening" ? "Finish recording" : "Start recording"}>{micState === "transcribing" ? <Loader2 size={30} className="animate-spin" /> : micState === "listening" ? <MicOff size={30} /> : <Mic size={30} />}</button></div>
         <div className="flex w-full min-w-0 max-w-xl flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:gap-3"><div className="flex h-10 min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden rounded-full bg-slate-50 px-3 sm:px-5">{Array.from({ length: 44 }, (_, index) => <span key={index} className={`w-1 shrink-0 rounded-full ${index % 5 === 0 ? "h-7 bg-orange-300" : index % 3 === 0 ? "h-4 bg-blue-200" : "h-2 bg-slate-200"}`} />)}</div><span className="self-end text-xs font-bold text-slate-500 sm:self-auto">{formatPronunciationTime(micState === "listening" ? seconds : 0)} / {formatPronunciationTime(recordingLimitSeconds)}</span></div>
-        <p className="w-full min-w-0 break-words text-center text-sm font-black text-slate-800">{micState === "listening" ? "I’m listening · Tap to finish" : micState === "transcribing" ? "Preparing your feedback…" : "Tap the microphone and start speaking"}</p>
+        <p className="w-full min-w-0 break-words text-center text-sm font-black text-slate-800">{micState === "listening" ? "I’m listening · Tap to finish" : micState === "transcribing" ? "Preparing your feedback…" : isMastered(passageKey) ? "Mastered · No more practice needed" : quotaLeft(passageKey) === 0 ? "Today’s checks are used. Try again tomorrow." : "Tap the microphone and start speaking"}</p>
       </div>
       {error ? <div className="relative z-10 flex items-start gap-3 rounded-[16px] border border-amber-200 bg-amber-50 p-4 text-left text-sm font-semibold text-amber-900"><AlertCircle size={18} className="mt-0.5 shrink-0" />{error}</div> : null}
-      {averageScore != null ? <div className="relative z-10 grid items-start gap-5 rounded-[24px] border border-slate-200/80 bg-white p-4 text-left shadow-sm sm:grid-cols-[auto_1fr] sm:p-6"><div className="mx-auto grid size-28 place-items-center rounded-full p-2 sm:mx-0 sm:size-32" style={{ background: `conic-gradient(#10b981 0 ${averageScore}%, #e2e8f0 ${averageScore}% 100%)` }}><div className="grid size-full place-items-center rounded-full bg-white"><span className="text-center"><strong className="block text-3xl font-black text-slate-900 sm:text-4xl">{averageScore}</strong><small className="text-xs font-bold text-slate-500">out of 100</small></span></div></div><div className="min-w-0"><div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="text-2xl font-black text-slate-900">{scoreMessage}</h3><p className="mt-1 max-w-2xl text-sm leading-6 text-slate-500">{scoreCopy}</p></div><span className={`rounded-full px-3 py-1.5 text-xs font-black ${averageScore >= 85 ? "bg-emerald-100 text-emerald-800" : averageScore >= 70 ? "bg-amber-100 text-amber-800" : "bg-rose-100 text-rose-800"}`}>{scoreBadge}</span></div><p className="mt-4 text-xs font-black uppercase tracking-wider text-indigo-600">Recognized sentence</p><div className="mt-2 flex flex-wrap gap-2">{segments.map((segment, index) => <span key={index} className="rounded-lg bg-slate-100 px-2.5 py-1 text-sm font-bold text-slate-700">{segment}</span>)}</div><div className="mt-4 flex flex-wrap gap-4 text-xs font-bold"><span className="text-emerald-700">● Good</span><span className="text-amber-700">● Needs practice</span><span className="text-rose-700">● Try again</span></div></div><div className="sm:col-span-2"><div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5"><p className="flex items-center gap-2 text-base font-black text-slate-900"><Sparkles size={17} className="text-indigo-600" /> Sound breakdown</p><span className="text-xs font-bold text-indigo-600">Target words only</span></div><div className="mt-3 grid gap-4">{targetWordRows.map(({ target, word }) => <section key={`target-${target.id}`} className="rounded-2xl border border-slate-200 bg-slate-50 p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="text-lg font-black" style={{ color: target.color }}>{target.text}</h4><p className="mt-1 text-xs font-semibold text-slate-500">{word ? `${word.phonemes.length} sounds analyzed` : "Azure could not confidently align this target"}</p></div>{word ? <span className={`rounded-full px-2.5 py-1 text-xs font-black ${word.score >= 85 ? "bg-emerald-100 text-emerald-800" : word.score >= 60 ? "bg-amber-100 text-amber-800" : "bg-rose-100 text-rose-800"}`}>{Math.round(word.score)}/100</span> : <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-black text-amber-800">Try again</span>}</div>{word ? <div className="mt-3 grid gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">{word.phonemes.map((phoneme, index) => <div key={`${phoneme.expected}-${index}`} className="rounded-xl border border-white bg-white p-3 shadow-sm"><div className="flex items-start justify-between gap-2"><p className="font-mono text-lg font-black text-slate-900">/{phoneme.expected}/</p><span className={`rounded-full px-2 py-1 text-[10px] font-black ${phoneme.score >= 85 ? "bg-emerald-100 text-emerald-800" : phoneme.score >= 60 ? "bg-amber-100 text-amber-800" : "bg-rose-100 text-rose-800"}`}>{Math.round(phoneme.score)}</span></div>{phoneme.spoken && phoneme.spoken !== phoneme.expected ? <p className="mt-1 text-[11px] font-semibold text-rose-700">Heard as /{phoneme.spoken}/</p> : <p className="mt-1 text-[11px] font-semibold text-slate-500">Expected sound</p>}<div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-200"><div className={`h-full rounded-full ${phoneme.score >= 85 ? "bg-emerald-500" : phoneme.score >= 60 ? "bg-amber-500" : "bg-rose-500"}`} style={{ width: `${Math.max(6, phoneme.score)}%` }} /></div><p className="mt-1 text-right text-[11px] font-bold text-slate-500">{phoneme.score >= 85 ? "Clear" : phoneme.score >= 60 ? "Almost there" : "Needs practice"}</p></div>)}</div> : <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900">Try saying “{target.text}” clearly in the next recording so we can score each sound.</p>}</section>)}</div></div></div> : null}
+      {averageScore != null ? <div className="relative z-10 grid items-start gap-5 rounded-[24px] border border-slate-200/80 bg-white p-4 text-left shadow-sm sm:grid-cols-[auto_1fr] sm:p-6"><div className="mx-auto grid size-28 place-items-center rounded-full p-2 sm:mx-0 sm:size-32" style={{ background: `conic-gradient(#10b981 0 ${averageScore}%, #e2e8f0 ${averageScore}% 100%)` }}><div className="grid size-full place-items-center rounded-full bg-white"><span className="text-center"><strong className="block text-3xl font-black text-slate-900 sm:text-4xl">{averageScore}</strong><small className="text-xs font-bold text-slate-500">out of 100</small></span></div></div><div className="min-w-0"><div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="text-2xl font-black text-slate-900">{scoreMessage}</h3><p className="mt-1 max-w-2xl text-sm leading-6 text-slate-500">{scoreCopy}</p></div><span className={`rounded-full px-3 py-1.5 text-xs font-black ${averageScore >= 85 ? "bg-emerald-100 text-emerald-800" : averageScore >= 70 ? "bg-amber-100 text-amber-800" : "bg-rose-100 text-rose-800"}`}>{scoreBadge}</span></div><p className="mt-4 text-xs font-black uppercase tracking-wider text-indigo-600">Recognized sentence</p><div className="mt-2 flex flex-wrap gap-2">{segments.map((segment, index) => <span key={index} className="rounded-lg bg-slate-100 px-2.5 py-1 text-sm font-bold text-slate-700">{segment}</span>)}</div><div className="mt-4 flex flex-wrap gap-4 text-xs font-bold"><span className="text-emerald-700">● Good</span><span className="text-amber-700">● Needs practice</span><span className="text-rose-700">● Try again</span></div></div><div className="sm:col-span-2"><div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5"><p className="flex items-center gap-2 text-base font-black text-slate-900"><Sparkles size={17} className="text-indigo-600" /> Sound breakdown</p><span className="text-xs font-bold text-indigo-600">Target words only</span></div><div className="mt-3 grid gap-4">{targetWordRows.map(({ target, word }) => <section key={`target-${target.id}`} className="rounded-2xl border border-slate-200 bg-slate-50 p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="text-lg font-black" style={{ color: target.color }}>{target.text}</h4><p className="mt-1 text-xs font-semibold text-slate-500">{word ? `${word.phonemes.length} sounds analyzed` : "Azure could not confidently align this target"}</p></div>{word ? <span className={`rounded-full px-2.5 py-1 text-xs font-black ${word.score >= 85 ? "bg-emerald-100 text-emerald-800" : word.score >= 60 ? "bg-amber-100 text-amber-800" : "bg-rose-100 text-rose-800"}`}>{Math.round(word.score)}/100</span> : <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-black text-amber-800">Try again</span>}</div>{word ? <div className="mt-3 grid gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">{word.phonemes.map((phoneme, index) => <div key={`${phoneme.expected}-${index}`} className="rounded-xl border border-white bg-white p-3 shadow-sm"><div className="flex items-start justify-between gap-2"><p className="font-mono text-lg font-black text-slate-900">/{phoneme.expected}/</p><span className={`rounded-full px-2 py-1 text-[10px] font-black ${phoneme.score >= 85 ? "bg-emerald-100 text-emerald-800" : phoneme.score >= 60 ? "bg-amber-100 text-amber-800" : "bg-rose-100 text-rose-800"}`}>{Math.round(phoneme.score)}</span></div>{phoneme.spoken && phoneme.spoken !== phoneme.expected ? <p className="mt-1 text-[11px] font-semibold text-rose-700">Heard as /{phoneme.spoken}/</p> : <p className="mt-1 text-[11px] font-semibold text-slate-500">Expected sound</p>}<div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-200"><div className={`h-full rounded-full ${phoneme.score >= 85 ? "bg-emerald-500" : phoneme.score >= 60 ? "bg-amber-500" : "bg-rose-500"}`} style={{ width: `${Math.max(6, phoneme.score)}%` }} /></div><p className="mt-1 text-right text-[11px] font-bold text-slate-500">{phoneme.score >= 85 ? "Clear" : phoneme.score >= 60 ? "Almost there" : "Needs practice"}</p><PhonemeSoundButtons expected={phoneme.expected} spoken={phoneme.spoken} locale={targets[0]?.accent} /></div>)}</div> : <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900">Try saying “{target.text}” clearly in the next recording so we can score each sound.</p>}</section>)}</div></div></div> : null}
       <p className="relative z-10 text-center text-xs text-slate-400">Your recording is used to generate pronunciation feedback.</p>
     </div>
   );

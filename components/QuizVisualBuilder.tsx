@@ -88,7 +88,7 @@ const typeLabels: Record<string, string> = {
   SHADOWING: "Shadowing / Repeat After Me",
   READ_ALOUD: "Read Aloud / Speed Reading",
   NOTE_TAKING_CHALLENGE: "Note-Taking Challenge",
-  SOUND_DISCRIMINATION: "Sound Discrimination",
+  SOUND_DISCRIMINATION: "Minimal Pairs",
   IPA_PRACTICE: "IPA Practice Lab",
   LISTEN_AND_GAP_FILL: "Gap Fill while Listening",
   SENTENCE_COMPLETION: "Sentence Completion / Expansion",

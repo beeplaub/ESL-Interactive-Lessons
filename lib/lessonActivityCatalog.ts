@@ -51,7 +51,7 @@ export const LESSON_ACTIVITY_CATALOG: LessonActivityDefinition[] = [
   { type: "NOTE_TAKING_CHALLENGE", label: "Note-Taking Challenge", description: "Capture useful details while listening.", skills: ["LISTENING", "WRITING"] },
   { type: "STRESS_PICKER", label: "Stress Picker", description: "Listen to a word and identify its primary stressed syllable.", skills: ["LISTENING", "PRONUNCIATION"] },
   { type: "ACCENT_IDENTIFY", label: "Accent Identifier", description: "Listen to a pronunciation and identify British or American English.", skills: ["LISTENING", "PRONUNCIATION"] },
-  { type: "SOUND_DISCRIMINATION", label: "Sound Discrimination", description: "Identify differences between sounds.", skills: ["LISTENING", "SPEAKING", "PRONUNCIATION"] },
+  { type: "SOUND_DISCRIMINATION", label: "Minimal Pairs", description: "Identify differences between sounds.", skills: ["LISTENING", "SPEAKING", "PRONUNCIATION"] },
   { type: "IPA_PRACTICE", label: "IPA Practice Lab", description: "Build transcription, sound comparison, and phoneme sorting rounds from the IPA chart.", skills: ["CORE", "LISTENING", "PRONUNCIATION"] },
   { type: "IPA_LISTEN_BUILD", label: "Practice IPA Symbols", description: "Listen to a word and build its IPA transcription with sounds from the chart.", skills: ["CORE", "LISTENING", "PRONUNCIATION"] },
   { type: "LISTEN_AND_GAP_FILL", label: "Listening Gap Fill", description: "Complete gaps while listening.", skills: ["LISTENING", "WRITING"] },

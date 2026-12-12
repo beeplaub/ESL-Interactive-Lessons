@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play, Volume2 } from "lucide-react";
 import type { Json } from "@/types/database.types";
 import type { SoundDiscriminationRound } from "@/components/ipa/IpaChartSoundDiscriminationPicker";
 
@@ -84,7 +84,8 @@ export function SoundDiscriminationLearnerCard({
   useEffect(() => { setActiveIndex(index => Math.min(index, Math.max(0, rounds.length - 1))); }, [rounds.length]);
 
   function playTarget() {
-    if (!audioUrl || disabled) return;
+    // Listening stays available in review; it never changes the answer or uses an attempt.
+    if (!audioUrl) return;
     if (playing && audioRef.current) {
       audioRef.current.pause();
       audioRef.current = null;
@@ -97,6 +98,14 @@ export function SoundDiscriminationLearnerCard({
     audio.onerror = () => { if (audioRef.current === audio) { audioRef.current = null; setPlaying(false); } };
     setPlaying(true);
     void audio.play().catch(() => { if (audioRef.current === audio) { audioRef.current = null; setPlaying(false); } });
+  }
+
+  function playOption(url: string) {
+    audioRef.current?.pause();
+    setPlaying(false);
+    const audio = new Audio(url);
+    audioRef.current = audio;
+    void audio.play().catch(() => undefined);
   }
 
   function chooseAnswer(wordId: string) {
@@ -122,7 +131,7 @@ export function SoundDiscriminationLearnerCard({
         {audioUrl ? <div className="relative grid size-[78px] place-items-center">
           <span className="absolute inset-0 rounded-full border border-[var(--br-action)]/25" aria-hidden="true" />
           <span className="absolute inset-[6px] rounded-full border-2 border-[var(--br-action)]/50" aria-hidden="true" />
-          <button type="button" onClick={playTarget} aria-label={playing ? "Pause target word audio" : "Play target word"} className="relative grid size-[54px] place-items-center rounded-full bg-[var(--br-action)] text-white shadow-md shadow-[var(--br-action)]/25 transition hover:scale-[1.04] hover:brightness-95 disabled:opacity-50" disabled={disabled}>{playing ? <Pause size={21} fill="currentColor" /> : <Play size={21} fill="currentColor" className="ml-0.5" />}</button>
+          <button type="button" onClick={playTarget} aria-label={playing ? "Pause target word audio" : "Play target word"} className="relative grid size-[54px] place-items-center rounded-full bg-[var(--br-action)] text-white shadow-md shadow-[var(--br-action)]/25 transition hover:scale-[1.04] hover:brightness-95 disabled:opacity-50">{playing ? <Pause size={21} fill="currentColor" /> : <Play size={21} fill="currentColor" className="ml-0.5" />}</button>
         </div> : null}
         <div className="mt-3 flex h-7 items-center justify-center gap-[3px]" aria-label={playing ? "Audio playing" : "Audio waveform"} aria-hidden="true">{Array.from({ length: 19 }, (_, index) => <motion.span key={index} className={"w-[3px] origin-center rounded-full " + (playing ? "bg-[var(--br-action)]" : "bg-[var(--br-brand)]/35")} animate={playing ? { scaleY: [0.4, index % 3 === 0 ? 1.25 : 0.85, 0.55] } : { scaleY: 1 }} transition={playing ? { duration: 0.55 + (index % 4) * 0.08, repeat: Infinity, repeatType: "reverse", delay: index * 0.025, ease: "easeInOut" } : { duration: 0.18 }} style={{ height: index % 4 === 0 ? 22 : index % 3 === 0 ? 16 : 9 }} />)}</div>
         <p className="text-sm font-extrabold text-[var(--br-brand)]">Play target word</p>
@@ -135,11 +144,14 @@ export function SoundDiscriminationLearnerCard({
           const word = String(pair.word ?? "");
           const selected = selectedAnswer === id;
           const isExpected = disabled && id === activeRound.correct_answer;
-          return <button key={id} type="button" disabled={disabled} aria-pressed={selected} onClick={() => chooseAnswer(id)} className={"flex min-h-16 w-full items-center gap-3 rounded-2xl border-2 px-3.5 py-3 text-left transition disabled:cursor-default " + (isExpected ? "border-[var(--br-success)] bg-[var(--br-success)]/[0.08]" : selected ? "border-[var(--br-brand)] bg-[var(--br-brand)]/[0.045] shadow-sm ring-2 ring-[var(--br-brand)]/5" : "border-[var(--br-border)] bg-white hover:border-[var(--br-violet)]/40")}>
+          const optionAudio = disabled ? String(pair.audio_url ?? "") : "";
+          return <div key={id} className="relative"><button type="button" disabled={disabled} aria-pressed={selected} onClick={() => chooseAnswer(id)} className={"flex min-h-16 w-full items-center gap-3 rounded-2xl border-2 px-3.5 py-3 text-left transition disabled:cursor-default " + (optionAudio ? "pr-24 " : "") + (isExpected ? "border-[var(--br-success)] bg-[var(--br-success)]/[0.08]" : selected ? "border-[var(--br-brand)] bg-[var(--br-brand)]/[0.045] shadow-sm ring-2 ring-[var(--br-brand)]/5" : "border-[var(--br-border)] bg-white hover:border-[var(--br-violet)]/40")}>
             <span className={"grid size-8 shrink-0 place-items-center rounded-xl text-xs font-black " + (isExpected ? "bg-[var(--br-success)] text-white" : selected ? "bg-[var(--br-brand)] text-white" : "bg-[var(--br-canvas-elevated)] text-[var(--br-brand)]")}>{String.fromCharCode(65 + index)}</span>
             <span className="min-w-0 flex-1 text-lg font-extrabold tracking-tight text-[var(--br-text)]">{word}</span>
             <span className={"grid size-5 shrink-0 place-items-center rounded-full border " + (selected ? "border-[var(--br-action)]" : "border-[var(--br-border-strong)]")}>{selected ? <span className="size-2.5 rounded-full bg-[var(--br-action)]" /> : null}</span>
-          </button>;
+          </button>
+          {optionAudio ? <button type="button" onClick={() => playOption(optionAudio)} aria-label={`Play ${word}`} className="absolute right-12 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full border border-[var(--br-border)] bg-white text-[var(--br-brand)] hover:bg-[var(--br-canvas-elevated)]"><Volume2 size={18} /></button> : null}
+          </div>;
         })}
       </div>
     </div>

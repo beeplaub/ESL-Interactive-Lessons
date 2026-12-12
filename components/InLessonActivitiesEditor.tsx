@@ -412,7 +412,7 @@ function normalizeDragDrop(data: Json | null, activityType: string): { prompt: s
   };
 }
 
-function normalizePronunciation(data: Json | null): { prompt: string; level: "word" | "sentence"; maxAttempts: number; maxRecordingSeconds: number; passage: string; audioUrl: string; targets: PronunciationTargetItem[] } {
+function normalizePronunciation(data: Json | null): { prompt: string; level: "word" | "sentence"; quotaMode: "fixed" | "until_mastered"; firstDayAttempts: number; dailyAttempts: number; maxAttempts: number; maxRecordingSeconds: number; passage: string; audioUrl: string; targets: PronunciationTargetItem[] } {
   const record = asRecord(data);
   const rawTargets: unknown[] = Array.isArray(record.targets) ? record.targets : [];
   const targets = rawTargets.map((item, index) => {
@@ -432,6 +432,9 @@ function normalizePronunciation(data: Json | null): { prompt: string; level: "wo
   return {
     prompt: String(record.prompt ?? "Say each highlighted word clearly."),
     level: record.level === "sentence" || record.level === "paragraph" ? "sentence" : "word",
+    quotaMode: record.quota_mode === "until_mastered" ? "until_mastered" : "fixed",
+    firstDayAttempts: Math.max(1, Math.min(100, Number(record.first_day_attempts ?? 3) || 3)),
+    dailyAttempts: Math.max(1, Math.min(100, Number(record.daily_attempts ?? 1) || 1)),
     maxAttempts: Math.max(1, Number(record.max_attempts ?? 3)),
     maxRecordingSeconds: Math.max(5, Math.min(30, Math.round(Number(record.max_recording_seconds ?? 30) || 30))),
     passage: String(record.passage ?? ""),
@@ -2298,6 +2301,9 @@ function PronunciationEditor({ activity, onSave }: { activity: Activity; onSave:
   const [prompt, setPrompt] = useState(initial.prompt);
   const [level, setLevel] = useState<"word" | "sentence">(initial.level);
   const [maxAttempts, setMaxAttempts] = useState(initial.maxAttempts);
+  const [quotaMode, setQuotaMode] = useState(initial.quotaMode);
+  const [firstDayAttempts, setFirstDayAttempts] = useState(initial.firstDayAttempts);
+  const [dailyAttempts, setDailyAttempts] = useState(initial.dailyAttempts);
   const [maxRecordingSeconds, setMaxRecordingSeconds] = useState(initial.maxRecordingSeconds);
   const [passage, setPassage] = useState(initial.passage);
   const [audioUrl, setAudioUrl] = useState(initial.audioUrl);
@@ -2334,6 +2340,20 @@ function PronunciationEditor({ activity, onSave }: { activity: Activity; onSave:
         </select>
       </label>
       <label className="rounded-[20px] border border-[var(--br-border)] bg-white p-4 text-sm font-medium shadow-sm sm:p-5">
+        <span className="font-black text-[var(--br-dark-card)]">Quota type</span>
+        <select value={quotaMode} onChange={(event) => setQuotaMode(event.target.value === "until_mastered" ? "until_mastered" : "fixed")} className="mt-2 w-full rounded-xl border border-[var(--br-border)] px-3 py-2.5">
+          <option value="fixed">Fixed number of attempts</option>
+          <option value="until_mastered">Until mastered (daily checks until the score is 90 or above)</option>
+        </select>
+      </label>
+      {quotaMode === "until_mastered" ? (
+        <div className="grid gap-3 rounded-[20px] border border-[var(--br-border)] bg-white p-4 text-sm font-medium shadow-sm sm:grid-cols-2 sm:p-5">
+          <label><span className="font-black text-[var(--br-dark-card)]">Checks on the first day</span><input type="number" min={1} max={100} value={firstDayAttempts} onChange={(event) => setFirstDayAttempts(Math.max(1, Math.min(100, Number(event.target.value) || 1)))} className="mt-2 block w-32 rounded-xl border border-[var(--br-border)] px-3 py-2.5" /></label>
+          <label><span className="font-black text-[var(--br-dark-card)]">Checks on each later day</span><input type="number" min={1} max={100} value={dailyAttempts} onChange={(event) => setDailyAttempts(Math.max(1, Math.min(100, Number(event.target.value) || 1)))} className="mt-2 block w-32 rounded-xl border border-[var(--br-border)] px-3 py-2.5" /></label>
+          <p className="text-xs text-[var(--br-text-muted)] sm:col-span-2">Applies per {level === "word" ? "word" : "recording"} and per learner. Unused checks do not carry over. A mastered item is never checked again.</p>
+        </div>
+      ) : (
+      <label className="rounded-[20px] border border-[var(--br-border)] bg-white p-4 text-sm font-medium shadow-sm sm:p-5">
         <span className="font-black text-[var(--br-dark-card)]">Attempts allowed per {level === "word" ? "word" : "recording"}</span>
         <input
           type="number"
@@ -2343,6 +2363,7 @@ function PronunciationEditor({ activity, onSave }: { activity: Activity; onSave:
           className="mt-2 w-32 rounded-xl border border-[var(--br-border)] px-3 py-2.5"
         />
       </label>
+      )}
       {level === "word" ? <p className="rounded-xl border border-indigo-100 bg-indigo-50/70 px-4 py-3 text-sm font-semibold text-indigo-900">Each word recording stops automatically after 5 seconds.</p> : (
         <label className="rounded-[20px] border border-[var(--br-border)] bg-white p-4 text-sm font-medium shadow-sm sm:p-5">
           <span className="flex items-center justify-between gap-3 font-black text-[var(--br-dark-card)]"><span>Recording time limit</span><span>{maxRecordingSeconds} seconds</span></span>
@@ -2434,6 +2455,9 @@ function PronunciationEditor({ activity, onSave }: { activity: Activity; onSave:
           prompt,
           level,
           max_attempts: maxAttempts,
+          quota_mode: quotaMode,
+          first_day_attempts: firstDayAttempts,
+          daily_attempts: dailyAttempts,
           max_recording_seconds: maxRecordingSeconds,
           passage,
           audio_url: audioUrl.trim() || null,

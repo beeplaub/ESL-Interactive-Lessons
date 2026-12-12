@@ -665,6 +665,7 @@ function questionsFromData(value: Json | null, activityType: string, seed: strin
         passage: String(data.passage ?? ""),
         targets,
         max_attempts: maxAttempts,
+        ...(activityType === "PRONUNCIATION" ? { activity_id: seed, ...(data.quota_mode === "until_mastered" ? { quota_mode: "until_mastered" } : {}) } : {}),
         max_recording_seconds: Math.max(5, Math.min(30, Math.round(Number(data.max_recording_seconds ?? 30) || 30))),
         audio_url: String(data.audio_url ?? ""),
         score_mode: activityType === "TONGUE_TWISTER" ? "self_grade_3" : undefined,
@@ -872,7 +873,7 @@ function activityLabel(type: string) {
   if (type === "LISTEN_AND_SELECT") return "Listen & Select";
   if (type === "SHADOWING") return "Shadowing / Repeat After Me";
   if (type === "NOTE_TAKING_CHALLENGE") return "Note-Taking Challenge";
-  if (type === "SOUND_DISCRIMINATION") return "Sound Discrimination";
+  if (type === "SOUND_DISCRIMINATION") return "Minimal Pairs";
   if (type === "LISTEN_AND_GAP_FILL") return "Gap Fill while Listening";
   if (type === "AI_ROLEPLAY") return "AI Conversation Roleplay";
   if (type === "AI_INTERVIEW") return "Interview with AI";
